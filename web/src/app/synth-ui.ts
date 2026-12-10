@@ -977,7 +977,7 @@ export class SynthPanel {
     return f;
   }
 
-  private curve: { canvas: HTMLCanvasElement; route: () => Route; scope: Scope; index: number } | null = null;
+  private curve: { canvas: HTMLCanvasElement; route: () => Route; scope: Scope; index: number; lastY?: string } | null = null;
 
   /** Live parts, every animation frame or so: thumbs, route outputs, feature meters. */
   frame(m: Float32Array | null): void {
@@ -992,36 +992,50 @@ export class SynthPanel {
         const i = lay.index.get(key);
         if (i === undefined) continue;
         const live = m[M_LIVE + i];
-        k.live.hidden = !Number.isFinite(live) || Math.abs(live - m[M_STORED + i]) < 1e-4;
-        if (!k.live.hidden) k.live.style.left = `${live * 100}%`;
+        const hide = !Number.isFinite(live) || Math.abs(live - m[M_STORED + i]) < 1e-4;
+        if (k.live.hidden !== hide) k.live.hidden = hide;
+        if (!hide) {
+          const left = `${(live * 100).toFixed(1)}%`;
+          if (k.live.style.left !== left) k.live.style.left = left;
+        }
       }
     }
     if (this.view === 'mod') {
       for (const r of this.routeRows) {
         const y = m[M_ROUTES + SCOPE_METER(r.scope, r.index)];
-        r.bar.style.width = Number.isFinite(y) ? `${clamp01(y) * 100}%` : '0';
+        const w = Number.isFinite(y) ? `${(clamp01(y) * 100).toFixed(1)}%` : '0%';
+        if (r.bar.style.width !== w) r.bar.style.width = w;
       }
       this.els.mod.querySelectorAll<HTMLElement>('.feat .meter').forEach((el) => {
         const x = layerFeature(m, el.dataset.feature!);
         const fill = el.querySelector<HTMLElement>('.fill')!;
         const num = el.querySelector<HTMLElement>('.num')!;
+        let w: string;
+        let text: string;
         if (el.dataset.feature === 'pitch') {
-          fill.style.width = Number.isFinite(x) ? `${clamp01((x - 3600) / 2400) * 100}%` : '0';
-          num.textContent = Number.isFinite(x) ? noteName(x) : '—';
+          w = Number.isFinite(x) ? `${(clamp01((x - 3600) / 2400) * 100).toFixed(1)}%` : '0%';
+          text = Number.isFinite(x) ? noteName(x) : '—';
         } else if (el.dataset.feature === 'voicing') {
-          fill.style.width = Number.isFinite(x) ? `${clamp01(x / 2) * 100}%` : '0';
-          num.textContent = Number.isFinite(x) ? ['voiced', 'unvoiced', 'silent'][Math.round(x)] ?? '' : '—';
+          w = Number.isFinite(x) ? `${(clamp01(x / 2) * 100).toFixed(1)}%` : '0%';
+          text = Number.isFinite(x) ? ['voiced', 'unvoiced', 'silent'][Math.round(x)] ?? '' : '—';
         } else {
-          fill.style.width = Number.isFinite(x) ? `${clamp01(x) * 100}%` : '0';
-          num.textContent = Number.isFinite(x) ? x.toFixed(2) : '—';
+          w = Number.isFinite(x) ? `${(clamp01(x) * 100).toFixed(1)}%` : '0%';
+          text = Number.isFinite(x) ? x.toFixed(2) : '—';
         }
+        if (fill.style.width !== w) fill.style.width = w;
+        if (num.textContent !== text) num.textContent = text;
       });
       const b = this.els.mod.querySelector('#listenLayer');
       const i = this.app.doc.layers.indexOf(l);
-      if (b) b.classList.toggle('down', ((m[M_LISTEN] >>> 0) & (1 << i)) !== 0);
+      const down = ((m[M_LISTEN] >>> 0) & (1 << i)) !== 0;
+      if (b && b.classList.contains('down') !== down) b.classList.toggle('down', down);
       if (this.curve) {
         const y = m[M_ROUTES + SCOPE_METER(this.curve.scope, this.curve.index)];
-        paintCurve(this.curve.canvas, this.curve.route(), y);
+        const yKey = Number.isFinite(y) ? y.toFixed(3) : 'NaN';
+        if (this.curve.lastY !== yKey) {
+          this.curve.lastY = yKey;
+          paintCurve(this.curve.canvas, this.curve.route(), y);
+        }
       }
     }
   }

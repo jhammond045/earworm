@@ -119,6 +119,7 @@ function compile(gl: WebGL2RenderingContext, type: number, src: string): WebGLSh
 export class GlTimeline {
   private gl: WebGL2RenderingContext | null = null;
   private program: WebGLProgram | null = null;
+  private resLoc: WebGLUniformLocation | null = null;
   private buf: WebGLBuffer | null = null;
   private drag: Drag | null = null;
   private dirty = true;
@@ -156,6 +157,7 @@ export class GlTimeline {
     gl.linkProgram(prog);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog) || 'link');
     this.program = prog;
+    this.resLoc = gl.getUniformLocation(prog, 'u_res');
     this.buf = gl.createBuffer();
     canvas.addEventListener('pointerdown', (e) => {
       this.onDown(e);
@@ -665,7 +667,7 @@ export class GlTimeline {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.useProgram(prog);
-    gl.uniform2f(gl.getUniformLocation(prog, 'u_res'), cssW, cssH);
+    gl.uniform2f(this.resLoc, cssW, cssH);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(mesh.data), gl.DYNAMIC_DRAW);
     gl.enableVertexAttribArray(0);
@@ -674,8 +676,12 @@ export class GlTimeline {
     gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 24, 8);
     gl.drawArrays(gl.TRIANGLES, 0, mesh.data.length / 6);
     this.dirty = false;
-    if (doc.layers.some((l) => { const c = sec.clips[l.id]; return c && c.kind !== 'beat' && c.take && !this.app.sync.cachedCurve(doc.takes[c.take], l); })) {
-      this.note.textContent = 'Ribbons appear once the take has been tuned. The bars are the written notes.';
+    const waitingCurve = doc.layers.some((l) => { const c = sec.clips[l.id]; return c && c.kind !== 'beat' && c.take && !this.app.sync.cachedCurve(doc.takes[c.take], l); });
+    const waitMsg = 'Ribbons appear once the take has been tuned. The bars are the written notes.';
+    if (waitingCurve) {
+      if (this.note.textContent !== waitMsg) this.note.textContent = waitMsg;
+    } else if (this.note.textContent === waitMsg) {
+      this.note.textContent = '';
     }
   }
 

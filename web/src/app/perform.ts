@@ -853,16 +853,20 @@ export class PerformPanel {
       const x = layerFeature(m, name);
       const fill = el.querySelector<HTMLElement>('.fill')!;
       const num = el.querySelector<HTMLElement>('.num')!;
-      if (name === 'pitch') {
-        fill.style.width = Number.isFinite(x) ? `${Math.min(1, Math.max(0, (x - 3600) / 2400)) * 100}%` : '0';
-        num.textContent = Number.isFinite(x) ? noteName(x) : '—';
-      } else {
-        fill.style.width = Number.isFinite(x) ? `${Math.min(1, Math.max(0, x)) * 100}%` : '0';
-        num.textContent = Number.isFinite(x) ? x.toFixed(2) : '—';
-      }
+      const w = name === 'pitch'
+        ? (Number.isFinite(x) ? `${(Math.min(1, Math.max(0, (x - 3600) / 2400)) * 100).toFixed(1)}%` : '0%')
+        : (Number.isFinite(x) ? `${(Math.min(1, Math.max(0, x)) * 100).toFixed(1)}%` : '0%');
+      const text = name === 'pitch'
+        ? (Number.isFinite(x) ? noteName(x) : '—')
+        : (Number.isFinite(x) ? x.toFixed(2) : '—');
+      if (fill.style.width !== w) fill.style.width = w;
+      if (num.textContent !== text) num.textContent = text;
     });
     const i = this.app.doc.layers.indexOf(l);
-    this.els.listen?.classList.toggle('down', ((m[M_LISTEN] >>> 0) & (1 << i)) !== 0);
+    const down = ((m[M_LISTEN] >>> 0) & (1 << i)) !== 0;
+    if (this.els.listen && this.els.listen.classList.contains('down') !== down) {
+      this.els.listen.classList.toggle('down', down);
+    }
     const rec = this.els.record;
     if (rec && rec.getAttribute('aria-pressed') !== String(this.deps.recording())) {
       rec.setAttribute('aria-pressed', String(this.deps.recording()));

@@ -292,63 +292,93 @@ async function main(): Promise<void> {
     });
   }
 
+  let patternSec: ReturnType<typeof section> | null = null;
+  let patternLayers: Project['layers'] | null = null;
+  let cursorCell: HTMLButtonElement | null = null;
+  let lastPlayRow = -1;
+  let playRowEl: HTMLElement | null = null;
+
   function renderPattern(): void {
     const sec = section();
-    const table = $('pattern');
+    const table = $<HTMLTableElement>('pattern');
     const keepFocus = document.activeElement instanceof HTMLElement && table.contains(document.activeElement);
-    if (!sec) { table.replaceChildren(); return; }
+    if (!sec) {
+      table.replaceChildren();
+      patternSec = null;
+      patternLayers = null;
+      cursorCell = null;
+      lastPlayRow = -1;
+      playRowEl = null;
+      return;
+    }
     const rows = rowCount(sec);
     if (cursor.row >= rows) cursor.row = rows - 1;
     if (cursor.col >= app.doc.layers.length) cursor.col = Math.max(0, app.doc.layers.length - 1);
-    const thead = document.createElement('thead');
-    const hr = document.createElement('tr');
-    const corner = document.createElement('th');
-    corner.textContent = sec.feel === 'grid' ? 'bt' : 's';
-    hr.append(corner);
-    for (const l of app.doc.layers) {
-      const th = document.createElement('th');
-      th.textContent = l.name;
-      th.scope = 'col';
-      hr.append(th);
-    }
-    thead.append(hr);
-    const tb = document.createElement('tbody');
-    for (let r = 0; r < rows; r++) {
-      const tr = document.createElement('tr');
-      tr.dataset.row = String(r);
-      if (sec.feel === 'grid' && r % STEPS_PER_BEAT === 0) tr.classList.add('beat');
-      const num = document.createElement('td');
-      num.className = 'num';
-      num.textContent = sec.feel === 'grid' ? `${Math.floor(r / STEPS_PER_BEAT) + 1}.${(r % STEPS_PER_BEAT) + 1}` : (r / STEPS_PER_BEAT).toFixed(2);
-      tr.append(num);
-      app.doc.layers.forEach((l, c) => {
-        const td = document.createElement('td');
-        const view = cellView(sec, l, r);
-        const cell = document.createElement('button');
-        cell.type = 'button';
-        cell.className = 'cell' + (view.eventId ? ' has' : '') + (cursor.row === r && cursor.col === c ? ' cursor' : '');
-        cell.textContent = view.label;
-        cell.title = view.title;
-        cell.setAttribute('role', 'gridcell');
-        cell.setAttribute('aria-label', `${l.name}, row ${r + 1}, ${view.label}`);
-        cell.tabIndex = cursor.row === r && cursor.col === c ? 0 : -1;
-        cell.addEventListener('click', () => {
-          cursor = { row: r, col: c };
-          app.ui.layerId = l.id;
-          if (view.eventId) app.ui.select(l.id, [view.eventId]);
-          else app.ui.changed();
+    const sameGrid = sec === patternSec && app.doc.layers === patternLayers && table.tBodies.length > 0;
+    if (sameGrid) {
+      const nextCell = table.querySelector<HTMLButtonElement>(`tr[data-row="${cursor.row}"] td:nth-child(${cursor.col + 2}) button`);
+      if (nextCell && nextCell !== cursorCell) {
+        if (cursorCell) { cursorCell.classList.remove('cursor'); cursorCell.tabIndex = -1; }
+        nextCell.classList.add('cursor');
+        nextCell.tabIndex = 0;
+        cursorCell = nextCell;
+      }
+      if (keepFocus && cursorCell && document.activeElement !== cursorCell) cursorCell.focus();
+    } else {
+      patternSec = sec;
+      patternLayers = app.doc.layers;
+      cursorCell = null;
+      lastPlayRow = -1;
+      playRowEl = null;
+      const thead = document.createElement('thead');
+      const hr = document.createElement('tr');
+      const corner = document.createElement('th');
+      corner.textContent = sec.feel === 'grid' ? 'bt' : 's';
+      hr.append(corner);
+      for (const l of app.doc.layers) {
+        const th = document.createElement('th');
+        th.textContent = l.name;
+        th.scope = 'col';
+        hr.append(th);
+      }
+      thead.append(hr);
+      const tb = document.createElement('tbody');
+      for (let r = 0; r < rows; r++) {
+        const tr = document.createElement('tr');
+        tr.dataset.row = String(r);
+        if (sec.feel === 'grid' && r % STEPS_PER_BEAT === 0) tr.classList.add('beat');
+        const num = document.createElement('td');
+        num.className = 'num';
+        num.textContent = sec.feel === 'grid' ? `${Math.floor(r / STEPS_PER_BEAT) + 1}.${(r % STEPS_PER_BEAT) + 1}` : (r / STEPS_PER_BEAT).toFixed(2);
+        tr.append(num);
+        app.doc.layers.forEach((l, c) => {
+          const td = document.createElement('td');
+          const view = cellView(sec, l, r);
+          const cell = document.createElement('button');
+          cell.type = 'button';
+          const isCur = cursor.row === r && cursor.col === c;
+          cell.className = 'cell' + (view.eventId ? ' has' : '') + (isCur ? ' cursor' : '');
+          cell.textContent = view.label;
+          cell.title = view.title;
+          cell.setAttribute('role', 'gridcell');
+          cell.setAttribute('aria-label', `${l.name}, row ${r + 1}, ${view.label}`);
+          cell.tabIndex = isCur ? 0 : -1;
+          if (isCur) cursorCell = cell;
+          cell.addEventListener('click', () => {
+            cursor = { row: r, col: c };
+            app.ui.layerId = l.id;
+            if (view.eventId) app.ui.select(l.id, [view.eventId]);
+            else app.ui.changed();
+          });
+          cell.addEventListener('dblclick', () => { cursor = { row: r, col: c }; addAtCursor(); });
+          td.append(cell);
+          tr.append(td);
         });
-        cell.addEventListener('dblclick', () => { cursor = { row: r, col: c }; addAtCursor(); });
-        td.append(cell);
-        tr.append(td);
-      });
-      tb.append(tr);
-    }
-    table.replaceChildren(thead, tb);
-    table.tabIndex = -1;
-    if (keepFocus) {
-      const cell = table.querySelector(`tr[data-row="${cursor.row}"] td:nth-child(${cursor.col + 2}) button`);
-      if (cell instanceof HTMLElement) cell.focus();
+        tb.append(tr);
+      }
+      table.replaceChildren(thead, tb);
+      table.tabIndex = -1;
+      if (keepFocus && cursorCell) (cursorCell as HTMLButtonElement).focus();
     }
     const morph = sec.clips[app.ui.layerId]?.morph ?? [];
     const box = $('morphList');
@@ -2142,13 +2172,26 @@ async function main(): Promise<void> {
   });
 
   let lastMeters = 0;
+  let lastCapturing = false;
+  let lastPlaying: boolean | null = null;
+  let lastRecording: boolean | null = null;
+  let lastPosText = '';
+  let lastPosTitle = '';
   const tick = () => {
     requestAnimationFrame(tick);
     capture.poll();
     timeline.frame();
-    document.body.classList.toggle('capturing', capture.holding || capture.recording);
-    const recLabel = capture.recording ? '● Recording' : '● Record';
-    if (btn('record').textContent !== recLabel) btn('record').textContent = recLabel;
+    const capturing = capture.holding || capture.recording;
+    if (capturing !== lastCapturing) {
+      lastCapturing = capturing;
+      document.body.classList.toggle('capturing', capturing);
+    }
+    if (capture.recording !== lastRecording) {
+      lastRecording = capture.recording;
+      const recBtn = btn('record');
+      recBtn.textContent = capture.recording ? '● Recording' : '● Record';
+      recBtn.setAttribute('aria-pressed', String(capture.recording));
+    }
     const singing = layer();
     const stateNow = singing ? app.ui.editState(singing) : null;
     const metersNow = app.readMeters();
@@ -2166,38 +2209,57 @@ async function main(): Promise<void> {
       for (let i = 0; i < n; i++) ribbonFrames.push(recordFromFrame(raw.subarray(i * 25, i * 25 + 25)));
       ribbon.draw({ count: ribbonFrames.length, get: (back) => ribbonFrames[ribbonFrames.length - 1 - back] ?? null },
         singing?.tune.scale ?? 0, singing?.tune.root ?? 0, ribbonColors, true);
-      ribbonCanvas!.parentElement!.classList.add('drawn');
+      if (!ribbonCanvas!.parentElement!.classList.contains('drawn')) {
+        ribbonCanvas!.parentElement!.classList.add('drawn');
+      }
     }
     const m = app.readMeters();
     synth.frame(m);
     const secNow = section();
     if (m && secNow) {
       const playing = m[M_PLAYING] === 1;
-      btn('play').setAttribute('aria-pressed', String(playing));
-      btn('record').setAttribute('aria-pressed', String(capture.recording));
-      btn('play').textContent = playing ? '■ Playing' : '▶ Play';
+      if (playing !== lastPlaying) {
+        lastPlaying = playing;
+        const playBtn = btn('play');
+        playBtn.setAttribute('aria-pressed', String(playing));
+        playBtn.textContent = playing ? '■ Playing' : '▶ Play';
+      }
       const pos = m[M_SECTION_POS];
       const secPlaying = app.doc.sections[Math.round(m[M_SECTION])] ?? secNow;
-      $('posRead').textContent = playing ? positionLabel(secPlaying, pos) : positionLabel(secNow, 0);
+      const posText = playing ? positionLabel(secPlaying, pos) : positionLabel(secNow, 0);
+      if (posText !== lastPosText) {
+        lastPosText = posText;
+        $('posRead').textContent = posText;
+      }
       // The pattern grid is written time: under Meter 1's pattern the playing row skips dropped
       // beats and goes back for repeated ones.
       const row = playing ? playRow(secPlaying, writtenAt(app.doc, secPlaying, pos)) : -1;
       if (playing && playedBar(app.doc, secPlaying) !== metroBar) pushMetro(app.doc, secPlaying);
       const beat = m[M_METRO_BEAT];
-      $('posRead').title = beat >= 0 ? `Beat ${Math.round(beat) + 1} of the bar` : '';
-      document.querySelectorAll('#pattern tbody tr').forEach((tr) => {
-        tr.classList.toggle('play', tr instanceof HTMLElement && Number(tr.dataset.row) === row);
-      });
+      const posTitle = beat >= 0 ? `Beat ${Math.round(beat) + 1} of the bar` : '';
+      if (posTitle !== lastPosTitle) {
+        lastPosTitle = posTitle;
+        $('posRead').title = posTitle;
+      }
+      if (row !== lastPlayRow) {
+        lastPlayRow = row;
+        playRowEl?.classList.remove('play');
+        playRowEl = row >= 0 ? document.querySelector<HTMLElement>(`#pattern tbody tr[data-row="${row}"]`) : null;
+        playRowEl?.classList.add('play');
+      }
       if (performance.now() - lastMeters > 200) {
         lastMeters = performance.now();
         paintAudioChip();
-        document.querySelectorAll('#scopes .scope').forEach((el, i) => {
-          const voices = m[M_LAYER_VOICES + i] ?? 0;
+        document.querySelectorAll<HTMLElement>('#scopes .scope').forEach((el, i) => {
+          const voices = Math.round(m[M_LAYER_VOICES + i] ?? 0);
+          const vStr = String(voices);
+          if (el.dataset.v === vStr) return;
+          el.dataset.v = vStr;
           const bar = el.querySelector('.bar > span');
           if (bar instanceof HTMLElement) bar.style.width = `${Math.min(100, voices * 25)}%`;
           const n = el.querySelector('.voices');
-          if (n) n.textContent = String(Math.round(voices));
-          el.setAttribute('aria-valuenow', String(Math.round(voices)));
+          if (n) n.textContent = vStr;
+          el.setAttribute('aria-valuenow', vStr);
         });
       }
     }
@@ -2210,6 +2272,8 @@ async function main(): Promise<void> {
   showPanel('pattern');
   requestAnimationFrame(tick);
   let storageSnap = { usage: 0, quota: 0 };
+  let lastStorageText = '';
+  let lastStorageFull = false;
   const paintStorage = () => {
     const el = $('storageStatus');
     const n = db.pending;
@@ -2217,8 +2281,9 @@ async function main(): Promise<void> {
     const s = storageSnap;
     const full = s.quota > 0 && s.usage / s.quota >= 0.8;
     const use = s.quota > 0 ? `${(s.usage / 1e6).toFixed(1)} / ${(s.quota / 1e6).toFixed(0)} MB` : '';
-    el.textContent = [save, use, full ? 'nearly full' : ''].filter(Boolean).join(' · ');
-    el.classList.toggle('warn', full);
+    const text = [save, use, full ? 'nearly full' : ''].filter(Boolean).join(' · ');
+    if (text !== lastStorageText) { lastStorageText = text; el.textContent = text; }
+    if (full !== lastStorageFull) { lastStorageFull = full; el.classList.toggle('warn', full); }
   };
   const readStorage = () => storageEstimate().then((s) => { storageSnap = s; paintStorage(); }).catch(() => paintStorage());
   void readStorage();
