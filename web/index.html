@@ -153,6 +153,14 @@
           <button type="button" class="help push" popovertarget="h-timeline" aria-label="About the timeline">?</button>
           <div id="h-timeline" class="bubble" popover>Each lane is a layer in time: bars are written notes, ribbons are a take's pitch and loudness, blocks are hits on their kit slot's row. Drag to move, drag a note's right edge to change its length, double-click (or double-tap) empty space to add. Drag a hit up or down to another slot. Snap is the grid a drag lands on; Quantize turns on Feel for the lane. With the timeline focused, the arrows pick and Shift with an arrow moves.</div>
         </div>
+        <div class="tl-body" id="tlBody">
+          <div id="tlNames" class="tl-names"></div>
+          <div class="tl-scroll" id="tlScroll">
+            <canvas id="timeline" tabindex="0" aria-label="Section timeline. Left and right pick a note or hit, up and down pick a lane, Shift with an arrow moves it, Delete removes."></canvas>
+          </div>
+        </div>
+        <span id="tlLive" class="sr" aria-live="polite"></span>
+        <p id="tlNote" class="status"></p>
         <details class="tl-flex" id="flexBox">
           <summary><span class="sum-name">Feel</span> <span id="flexSummary" class="dim"></span></summary>
           <div class="fields flex-fields" role="group" aria-label="Feel: quantize when the track plays">
@@ -181,14 +189,6 @@
           <div class="status-row"><p id="meterNote" class="status"></p><button type="button" class="help" popovertarget="h-meter" aria-label="About meters">?</button></div>
           <div id="h-meter" class="bubble" popover>A meter cuts each bar into beats and plays them in the order you give, for every clip locked to it: 1 2 3 drops the last beat of a 4-beat bar, 1 2 3 3 plays the third beat twice, 1 3 4 2 shuffles the bar. Lock picks the meter for all of this layer's clips; Free plays them as written. Meter 1 also sets the section's length, the bar lines and the click's accent. The pattern belongs to this section. Press a beat to repeat it, drag it to move it, × to drop it, or type the numbers. Each cut falls on the clip's own hit nearest the beat, so a hit played a little early stays with its beat. A held sound in a dropped beat can ring on without its attack.</div>
         </details>
-        <div class="tl-body" id="tlBody">
-          <div id="tlNames" class="tl-names"></div>
-          <div class="tl-scroll" id="tlScroll">
-            <canvas id="timeline" tabindex="0" aria-label="Section timeline. Left and right pick a note or hit, up and down pick a lane, Shift with an arrow moves it, Delete removes."></canvas>
-          </div>
-        </div>
-        <span id="tlLive" class="sr" aria-live="polite"></span>
-        <p id="tlNote" class="status"></p>
       </div>
       <div class="lanes">
         <div class="toolbar morph" data-tour="morph">

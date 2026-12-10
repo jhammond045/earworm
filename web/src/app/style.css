@@ -67,6 +67,8 @@
   --tl-dim: #8aa1b5;
   --key-black: #05070a;
   --key-black-text: #e7eef6;
+  --key-white: #d5dce4;
+  --key-white-text: #10151c;
   --shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
   --glow: rgba(240, 180, 41, 0.06);
   --shadow-inset: inset 0 1px 0 rgba(255, 255, 255, 0.05);
@@ -110,7 +112,7 @@
     --has-bg: rgba(154, 95, 0, 0.1); --cursor-bg: rgba(154, 95, 0, 0.2); --sel-bg: #f1ead9;
     --tour-bg: #fbecc8; --err-text: #6e1d0c; --monitor: #ece7dc;
     --shadow: 0 18px 50px rgba(40, 30, 10, 0.2); --glow: rgba(154, 95, 0, 0.05);
-    --key-black: #2b2f36; --key-black-text: #f3f0e9; --tl-bg: #ffffff; --tl-lane: #faf8f3; --tl-lane-on: #f0e8d4; --tl-morph: #f2eee4; --tl-auto: #f7f4ee; --tl-line: #c4bcab; --tl-dim: #7d7565;
+    --key-black: #2b2f36; --key-black-text: #f3f0e9; --key-white: #ffffff; --key-white-text: #1a1e23; --tl-bg: #ffffff; --tl-lane: #faf8f3; --tl-lane-on: #f0e8d4; --tl-morph: #f2eee4; --tl-auto: #f7f4ee; --tl-line: #c4bcab; --tl-dim: #7d7565;
     --shadow-inset: inset 0 1px 0 rgba(255, 255, 255, 0.6);
   }
 }
@@ -124,7 +126,7 @@
   --has-bg: rgba(154, 95, 0, 0.1); --cursor-bg: rgba(154, 95, 0, 0.2); --sel-bg: #f1ead9;
   --tour-bg: #fbecc8; --err-text: #6e1d0c; --monitor: #ece7dc;
   --shadow: 0 18px 50px rgba(40, 30, 10, 0.2); --glow: rgba(154, 95, 0, 0.05);
-  --key-black: #2b2f36; --key-black-text: #f3f0e9; --tl-bg: #ffffff; --tl-lane: #faf8f3; --tl-lane-on: #f0e8d4; --tl-morph: #f2eee4; --tl-auto: #f7f4ee; --tl-line: #c4bcab; --tl-dim: #7d7565;
+  --key-black: #2b2f36; --key-black-text: #f3f0e9; --key-white: #ffffff; --key-white-text: #1a1e23; --tl-bg: #ffffff; --tl-lane: #faf8f3; --tl-lane-on: #f0e8d4; --tl-morph: #f2eee4; --tl-auto: #f7f4ee; --tl-line: #c4bcab; --tl-dim: #7d7565;
   --shadow-inset: inset 0 1px 0 rgba(255, 255, 255, 0.6);
 }
 
@@ -201,6 +203,29 @@ input[type="number"], input[type="text"], select {
 input[type="number"] { font-family: var(--font); font-size: var(--fs-1); width: 5em; }
 input[type="file"] { width: 14em; max-width: 100%; min-width: 0; }
 input[type="checkbox"], input[type="radio"] { width: 24px; height: 24px; margin: 0; accent-color: var(--accent); flex: none; }
+/* Checkboxes drawn like the other controls: a well with a control border, and a tick when on. */
+input[type="checkbox"] {
+  appearance: none; display: inline-grid; place-content: center; cursor: pointer;
+  background: var(--well); border: 1px solid var(--line-strong); border-radius: var(--r-1);
+  transition: background-color var(--move), border-color var(--move);
+}
+input[type="checkbox"]::before {
+  content: ""; width: 11px; height: 6px; margin-top: -3px;
+  border: solid var(--hot); border-width: 0 0 2.5px 2.5px; transform: rotate(-45deg); visibility: hidden;
+}
+input[type="checkbox"]:checked { background: var(--amber-dim); border-color: var(--accent); }
+input[type="checkbox"]:checked::before { visibility: visible; }
+input[type="checkbox"]:hover:not(:disabled) { border-color: var(--accent); }
+input[type="checkbox"]:disabled { opacity: 0.45; cursor: default; border-color: var(--line); }
+/* The cost meter: amber when within budget, hatched past it, so over-budget is a pattern, not a hue. */
+meter { appearance: none; height: 10px; background: var(--track); border: 1px solid var(--line-strong); border-radius: var(--r-1); }
+meter::-webkit-meter-bar { background: var(--track); border: 0; border-radius: 0; height: 100%; }
+meter::-webkit-meter-optimum-value { background: var(--accent); }
+meter::-webkit-meter-suboptimum-value { background: repeating-linear-gradient(135deg, var(--accent) 0 4px, transparent 4px 7px); }
+meter::-webkit-meter-even-less-good-value { background: repeating-linear-gradient(135deg, var(--danger) 0 3px, transparent 3px 6px); }
+meter:-moz-meter-optimum::-moz-meter-bar { background: var(--accent); }
+meter:-moz-meter-sub-optimum::-moz-meter-bar { background: repeating-linear-gradient(135deg, var(--accent) 0 4px, transparent 4px 7px); }
+meter:-moz-meter-sub-sub-optimum::-moz-meter-bar { background: repeating-linear-gradient(135deg, var(--danger) 0 3px, transparent 3px 6px); }
 input[type="range"] { accent-color: var(--accent); height: 28px; width: 120px; min-width: 0; }
 label { display: inline-flex; align-items: center; gap: 6px; }
 label.check { min-height: var(--ctl); padding-right: 4px; cursor: pointer; }
@@ -264,7 +289,12 @@ kbd {
   color: var(--hot);
   white-space: nowrap;
 }
-#projectName { justify-content: flex-start; max-width: 14em; overflow: hidden; text-overflow: ellipsis; border-radius: 0; background-image: none; font-weight: 400; }
+/* Readouts are dark slots without a border, so they do not pass for the inputs beside them. The
+   section menu opens, so it keeps a select's border. The song's name is a title, not a value:
+   plain bold text, with a dotted underline because pressing it renames the song. */
+.readout { border-color: transparent; }
+select.readout { border-color: var(--line-strong); }
+#projectName { font-family: var(--sans); font-weight: 700; color: var(--text); background: transparent; border-radius: 0; padding-left: 2px; min-width: 0; justify-content: flex-start; max-width: 14em; overflow: hidden; text-overflow: ellipsis; text-decoration: underline dotted var(--line-strong); text-underline-offset: 4px; }
 #secPick { min-height: var(--ctl); max-width: 16em; }
 .stepper button { min-width: var(--ctl); padding: 2px 0; }
 #bpm { width: 4.2em; }
@@ -316,6 +346,8 @@ kbd {
   color: var(--dim); font-size: var(--fs-0); pointer-events: none;
 }
 body.capturing .ribbon-empty, .ribbonwrap.drawn .ribbon-empty { display: none; }
+/* An empty ribbon is an outline, not a black slab: dashed like the add buttons, a place that fills later. */
+body:not(.capturing) .ribbonwrap:not(.drawn) #ribbon { background: transparent; border-style: dashed; }
 .scopes {
   display: grid; grid-template-columns: repeat(2, minmax(96px, 140px)); grid-auto-rows: min-content;
   gap: 3px var(--s-2); align-content: center; max-height: 64px; overflow: auto;
@@ -324,7 +356,7 @@ body.capturing .ribbon-empty, .ribbonwrap.drawn .ribbon-empty { display: none; }
   background: var(--well); border: 1px solid var(--line); border-radius: var(--r-1);
   padding: 1px 6px 2px; display: grid; grid-template-columns: 1fr auto; gap: 0 6px; align-items: center;
 }
-.scope .name { font-family: var(--font); font-size: var(--fs-0); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scope .name { font-family: var(--sans); font-size: var(--fs-0); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .scope .voices { font-family: var(--font); font-size: var(--fs-0); color: var(--hot); }
 .scope .bar { grid-column: 1 / -1; height: 4px; background: var(--track); border-radius: 1px; padding: 0; display: block; }
 .scope .bar > span { display: block; height: 100%; background: var(--accent); width: 0%; border-radius: 1px; }
@@ -361,7 +393,9 @@ body[data-place="perform"] #panel-perform { display: block; }
 .layer .sw[data-kind="beat"] { border-radius: 1px; }
 .layer .sw[data-kind="texture"] { width: 10px; height: 10px; transform: rotate(45deg); border-radius: 1px; margin: 0 1px; }
 .layer.on { background: var(--amber-dim); border-color: var(--accent); box-shadow: inset 4px 0 0 var(--accent); color: var(--hot); font-weight: 700; }
-.layer .tag { margin-left: auto; font-family: var(--font); font-size: var(--fs-0); color: var(--hot); border: 1px solid var(--accent); padding: 0 4px; }
+.layer .num { color: var(--dim); min-width: 1ch; }
+.layer.on .num { color: inherit; }
+.layer .tag { margin-left: auto; font-family: var(--sans); font-size: var(--fs-0); color: var(--hot); border: 1px solid var(--accent); padding: 0 4px; }
 .capture-mode { margin-top: var(--s-3); }
 
 /* ---- the track: pattern grid, timeline, Feel, lanes */
@@ -382,7 +416,7 @@ body[data-place="perform"] #panel-perform { display: block; }
 table.pattern { border-collapse: collapse; font-family: var(--font); font-size: 12px; width: max-content; min-width: 100%; }
 .pattern th, .pattern td { border: 1px solid var(--grid-line); padding: 0; }
 .pattern th {
-  position: sticky; top: 0; background: var(--head-bg); font-weight: 400; font-size: var(--fs-0);
+  position: sticky; top: 0; background: var(--head-bg); font-family: var(--sans); font-weight: 400; font-size: var(--fs-0);
   color: var(--dim); padding: 5px 6px; z-index: 1;
 }
 .pattern td.num { color: var(--dim); text-align: right; padding: 0 6px; background: var(--num-bg); width: 4.2em; white-space: nowrap; }
@@ -404,6 +438,13 @@ table.pattern { border-collapse: collapse; font-family: var(--font); font-size: 
 .tl-flex summary { cursor: pointer; min-height: 36px; display: flex; align-items: center; gap: var(--s-3); list-style-position: inside; }
 .tl-flex summary::-webkit-details-marker { margin-right: 4px; }
 .tl-flex .sum-name { font-weight: 700; }
+/* With no clip to quantize (or a free section) every Feel control is disabled and the summary says
+   why, so the form folds away until there is something for it to act on. */
+#flexBox:has(#flexOn:disabled) .flex-fields { display: none; }
+#flexBox:has(#flexOn:disabled):has(#flexNote:empty) .status-row { position: absolute; top: 6px; right: var(--s-3); padding: 0; }
+.tl-flex { position: relative; }
+/* On a big screen Feel's and Meter's fields keep to four columns instead of spreading across the lane. */
+.tl-flex .flex-fields { max-width: 64rem; }
 .tl-body { display: flex; max-height: 360px; overflow: auto; border: 1px solid var(--line); background: var(--well); }
 .tl-scroll { flex: 1; min-width: 0; }
 #timeline { display: block; touch-action: none; }
@@ -414,7 +455,7 @@ table.pattern { border-collapse: collapse; font-family: var(--font); font-size: 
   background: transparent; box-shadow: none; position: relative;
 }
 .tl-name.on { color: var(--hot); font-weight: 700; box-shadow: inset 3px 0 0 var(--accent); }
-.tl-slot { position: absolute; right: 6px; font-family: var(--font); font-size: 10px; line-height: 1; color: var(--dim); font-weight: 400; }
+.tl-slot { position: absolute; right: 6px; font-family: var(--sans); font-size: var(--fs-0); line-height: 1; color: var(--dim); font-weight: 400; }
 .lanes { margin-top: var(--s-3); display: flex; flex-direction: column; gap: var(--s-3); }
 .marklist { display: inline-flex; flex-wrap: wrap; gap: var(--s-2); }
 .marklist button { min-height: 28px; font-size: var(--fs-0); }
@@ -512,6 +553,33 @@ table.matrix td button { min-height: 24px; }
 .perfkeys .key .qk, .perfkeys .pad .qk { display: block; color: inherit; opacity: 0.75; font-family: var(--font); margin-top: 4px; }
 .perfkeys .pad { min-height: 96px; flex-basis: 22%; font-size: var(--fs-1); }
 .perfkeys .down { border-color: var(--accent); background: var(--amber-dim); color: var(--hot); }
+/* The keys as a keyboard: eight white keys over 24 columns, each black key on the line between two. */
+.perfkeys:has(> .key) {
+  display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); grid-template-rows: 3fr 2fr;
+  gap: 0; height: 150px; max-width: 760px;
+}
+.perfkeys > .key {
+  grid-row: 1 / 3; min-width: 0; min-height: 0; margin: 0 0 0 -1px; padding: 0 0 10px;
+  display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
+  background: var(--key-white); color: var(--key-white-text); border-color: var(--line-strong);
+  border-radius: 0 0 var(--r-2) var(--r-2); box-shadow: none;
+}
+.perfkeys > .key:first-child { margin-left: 0; }
+.perfkeys > .key.black { grid-row: 1 / 2; z-index: 1; margin: 0; padding-bottom: 6px; background: var(--key-black); color: var(--key-black-text); }
+.perfkeys > .key.down { background: var(--amber-dim); border-color: var(--accent); color: var(--hot); }
+.perfkeys > .key:nth-child(1) { grid-column: 1 / span 3; }
+.perfkeys > .key:nth-child(2) { grid-column: 3 / span 2; }
+.perfkeys > .key:nth-child(3) { grid-column: 4 / span 3; }
+.perfkeys > .key:nth-child(4) { grid-column: 6 / span 2; }
+.perfkeys > .key:nth-child(5) { grid-column: 7 / span 3; }
+.perfkeys > .key:nth-child(6) { grid-column: 10 / span 3; }
+.perfkeys > .key:nth-child(7) { grid-column: 12 / span 2; }
+.perfkeys > .key:nth-child(8) { grid-column: 13 / span 3; }
+.perfkeys > .key:nth-child(9) { grid-column: 15 / span 2; }
+.perfkeys > .key:nth-child(10) { grid-column: 16 / span 3; }
+.perfkeys > .key:nth-child(11) { grid-column: 18 / span 2; }
+.perfkeys > .key:nth-child(12) { grid-column: 19 / span 3; }
+.perfkeys > .key:nth-child(13) { grid-column: 22 / span 3; }
 .xy { position: relative; width: 100%; max-width: 360px; aspect-ratio: 1; background: var(--well); border: 1px solid var(--line-strong); touch-action: none; cursor: crosshair; }
 .xy .dot { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: var(--accent); border: 2px solid var(--text); pointer-events: none; left: 50%; top: 50%; }
 .maplist { margin: 0 0 var(--s-2); padding-left: 1.2em; }
@@ -555,6 +623,8 @@ body.learning [data-perf-key], body.learning .knob[data-key] input, body.learnin
 .btn-grid .span2 { grid-column: 1 / -1; }
 .add { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.2rem, 1fr)); gap: var(--s-2); margin: 0 0 var(--s-3); }
 .add button { padding: 4px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Buttons that add something are dashed and unfilled: lighter than the controls that act on what is there. */
+.add button, #addSection, #meterAdd { border-style: dashed; background: transparent; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-4); margin: var(--s-2) 0; }
 .toolbar .lbl { font-weight: 700; min-width: 3.5em; }
 .toolbar .unit input { width: 5em; flex: none; }
@@ -572,8 +642,8 @@ body.learning [data-perf-key], body.learning .knob[data-key] input, body.learnin
 .seg.radios label:first-child { margin-left: 0; border-radius: var(--r-1) 0 0 var(--r-1); }
 .seg.radios label:last-child { border-radius: 0 var(--r-1) var(--r-1) 0; }
 .seg.radios input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.seg.radios label:has(input:checked) { background: var(--amber-dim); border-color: var(--accent); color: var(--hot); font-weight: 700; z-index: 1; }
-.seg.radios label:has(input:checked)::before { content: "✓ "; }
+/* The picked theme looks like the picked Sound view: fill, bold and a bar along the bottom edge. */
+.seg.radios label:has(input:checked) { background: var(--amber-dim); border-color: var(--accent); color: var(--hot); font-weight: 700; z-index: 1; box-shadow: inset 0 -3px 0 var(--accent); }
 .seg.radios label:has(input:focus-visible) { outline: var(--focus); outline-offset: 2px; }
 .midi-state { color: var(--dim); }
 .views { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); }
@@ -614,7 +684,7 @@ dialog { --label-w: 8.5em; }
   border-top: 1px solid var(--line); background: var(--panel);
 }
 .statusline .msg { color: var(--text); flex: 1 1 20em; min-width: 0; }
-.statusline .right { margin-left: auto; display: inline-flex; gap: var(--s-4); font-family: var(--font); }
+.statusline .right { margin-left: auto; display: inline-flex; gap: var(--s-4); font-variant-numeric: tabular-nums; }
 .statusline .warn { color: var(--hot); }
 .statusline .warn::before { content: "! "; }
 .statusline .nexts { display: inline-flex; gap: var(--s-2); flex: none; }
@@ -707,7 +777,9 @@ table.keys th[scope="rowgroup"] { padding-top: var(--s-4); color: var(--dim); fo
   .tl-body { max-height: 70vh; }
   .tl-names { width: 76px; }
   .layer { min-height: 48px; }
-  .perfkeys .key { min-height: 88px; }
+  /* Full width here, so the layer list's labels get the usual column and "Takes ?" stays on one line. */
+  #panel-layers { --label-w: 6.5em; }
+  .perfkeys:has(> .key) { height: 160px; }
   .perfkeys .pad { min-height: 110px; flex-basis: 45%; }
   .keyhint, .perfkeys .key .qk, .perfkeys .pad .qk { display: none; }
   dialog:not(:modal) { top: auto; bottom: calc(var(--places-h) + var(--dock-h) + var(--status-h) + 120px); left: 8px; right: 8px; width: auto; max-height: 45dvh; }
@@ -720,6 +792,13 @@ table.keys th[scope="rowgroup"] { padding-top: var(--s-4); color: var(--dim); fo
   .places [role="tab"] { min-height: 48px; }
   .cluster.play { bottom: var(--safe-b); left: 40%; width: 14%; height: 48px; padding: 4px; }
   .cluster.takes { bottom: var(--safe-b); width: 46%; height: 48px; padding: 4px; }
+}
+/* A phone: with Enable mic showing, "Mic off" says nothing new, so it goes to screen readers only and
+   Enable mic fits on the Loop and Metro row. Once the mic is on, the chip shows "Mic on" there. */
+@media (max-width: 599px) {
+  #enableMic:not([hidden]) + #audioState:not(.on) {
+    position: absolute; width: 1px; height: 1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
 }
 @media (max-width: 959px) and (min-width: 600px) {
   .cluster.project { flex: 0 1 auto; }
@@ -747,11 +826,34 @@ table.keys th[scope="rowgroup"] { padding-top: var(--s-4); color: var(--dim); fo
   body[data-place="perform"] #panel-perform { display: block; border-right: 0; }
   .gridwrap { max-height: 38vh; }
   .tl-body { max-height: none; }
+  /* The Track tab right above already names this panel; the heading stays for screen readers. */
+  #panel-pattern > h2 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* The timeline's toolbar stays one row: its selects give up width before its help button wraps. */
+  .tl-head { flex-wrap: nowrap; column-gap: var(--s-3); }
+  .tl-head label { min-width: 0; }
+  .tl-head select { min-width: 0; max-width: 100%; }
   .tour { bottom: 30px; }
 }
 @media (min-width: 1280px) {
   :root { --col-layers: 240px; --col-sound: 400px; }
   .bar { padding-left: var(--s-4); padding-right: var(--s-4); }
+  /* The width goes to the music: the pattern grid at its own width on the left (at most 45%),
+     full height, and the timeline with Feel, Meter and the lanes beside it. */
+  body:not([data-place="perform"]) #panel-pattern {
+    display: grid; grid-template-columns: fit-content(45%) minmax(0, 1fr); grid-template-rows: auto 1fr;
+    column-gap: var(--s-5); align-content: start;
+  }
+  #panel-pattern > .gridwrap { grid-column: 1; grid-row: 1 / span 2; align-self: start; max-height: calc(100dvh - 230px); }
+  #panel-pattern > .tl-wrap { grid-column: 2; grid-row: 1; margin-top: 0; }
+  #panel-pattern > .lanes { grid-column: 2; grid-row: 2; }
+  /* Perform: the XY pad stands beside the keys, two rows tall, with Macros and Expression under the
+     keys, so the whole play surface fits a laptop screen. */
+  .performview { grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(300px, 380px); grid-auto-flow: row dense; }
+  .performview > fieldset:has(.perfkeys) { grid-column: 1 / 3; }
+  .performview > [data-part="macros"] { grid-column: 1; }
+  .performview > [data-part="xy-pad"] { grid-column: 3; grid-row: span 2; }
+  /* The Sound column is wide enough here for a value with its unit, such as -9.00 dB/oct or 0.000 semitones. */
+  .knob { grid-template-columns: 6.5em minmax(80px, 1fr) 8.5em auto; }
 }
 @media (min-width: 1600px) {
   .wide-only { display: inline; }
@@ -761,9 +863,9 @@ table.keys th[scope="rowgroup"] { padding-top: var(--s-4); color: var(--dim); fo
   #klont { width: 80px; height: 80px; }
   #ribbon { height: 80px; }
   .scopes { max-height: 80px; grid-template-columns: repeat(4, minmax(110px, 150px)); }
-  .gridwrap { max-height: 45vh; }
+  .pattern td:not(.num) { min-width: 6em; }
   .cell { min-height: 26px; }
-  .perfkeys .key { min-height: 110px; }
+  .perfkeys:has(> .key) { height: 200px; max-width: 960px; }
   .perfkeys .pad { min-height: 130px; }
   .xy { max-width: 440px; }
 }
