@@ -634,6 +634,9 @@ async function main(): Promise<void> {
     btn('redo').disabled = !app.store.history.canRedo;
     paintAudioChip();
     $('intoLayer').textContent = layer()?.name ?? '—';
+    // A phone has no room for "Into layer": its Layers and Sound tabs name the selected layer instead.
+    $('tabLayer').textContent = layer()?.name ?? '';
+    $('tabSound').textContent = layer()?.name ?? '';
     paintStart();
     num('projNameInput').value = doc.name;
   }

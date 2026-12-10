@@ -55,9 +55,9 @@
     </div>
     <div class="bar placebar">
       <nav class="places" role="tablist" aria-label="Places">
-        <button type="button" role="tab" id="tab-layers" aria-selected="false" aria-controls="panel-layers">Layers</button>
+        <button type="button" role="tab" id="tab-layers" aria-selected="false" aria-controls="panel-layers">Layers<span id="tabLayer" class="tab-sub"></span></button>
         <button type="button" role="tab" id="tab-pattern" aria-selected="true" aria-controls="panel-pattern" aria-keyshortcuts="Alt+1">Track</button>
-        <button type="button" role="tab" id="tab-sound" aria-selected="false" aria-controls="panel-sound" aria-keyshortcuts="Alt+2">Sound</button>
+        <button type="button" role="tab" id="tab-sound" aria-selected="false" aria-controls="panel-sound" aria-keyshortcuts="Alt+2">Sound<span id="tabSound" class="tab-sub"></span></button>
         <button type="button" role="tab" id="tab-perform" aria-selected="false" aria-controls="panel-perform" aria-keyshortcuts="Alt+3">Perform</button>
       </nav>
       <span class="cluster takes" role="group" aria-label="Put a take on the selected layer">
@@ -127,7 +127,7 @@
           <button type="button" id="startDemo">▶ Hear a demo song</button>
           <button type="button" id="startLesson">Take the tour</button>
         </div>
-        <p class="hint">Use headphones when you sing. To write notes by hand, double-click a row of the grid below.</p>
+        <p class="hint">Use headphones when you sing. To write notes by hand, double-click (or double-tap) a row of the grid below.</p>
       </section>
       <div class="gridwrap" data-tour="pattern">
         <table class="pattern" id="pattern" role="grid" aria-label="Pattern. Arrows move, Enter adds, Delete removes."></table>
