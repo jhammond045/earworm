@@ -788,7 +788,17 @@ table.keys th[scope="rowgroup"] { padding-top: var(--s-4); color: var(--dim); fo
   #klont { width: 80px; height: 80px; }
   #ribbon { height: 80px; }
   .scopes { max-height: 80px; grid-template-columns: repeat(4, minmax(110px, 150px)); }
-  .gridwrap { max-height: 45vh; }
+  /* The width goes to the music: the pattern grid at its own width on the left, full height,
+     and the timeline with Feel, Meter and the lanes beside it. */
+  body:not([data-place="perform"]) #panel-pattern {
+    display: grid; grid-template-columns: max-content minmax(0, 1fr); grid-template-rows: auto auto 1fr;
+    column-gap: var(--s-5); align-content: start;
+  }
+  #panel-pattern > h2 { grid-column: 1 / -1; }
+  #panel-pattern > .gridwrap { grid-column: 1; grid-row: 2 / span 2; align-self: start; max-height: calc(100dvh - 260px); }
+  #panel-pattern > .tl-wrap { grid-column: 2; grid-row: 2; margin-top: 0; }
+  #panel-pattern > .lanes { grid-column: 2; grid-row: 3; }
+  .pattern td:not(.num) { min-width: 6em; }
   .cell { min-height: 26px; }
   .perfkeys:has(> .key) { height: 200px; max-width: 960px; }
   .perfkeys .pad { min-height: 130px; }
