@@ -356,7 +356,8 @@
   </div>
 
   <dialog id="fileDialog" aria-labelledby="fileTitle">
-    <h2 id="fileTitle">Project</h2>
+    <h2 id="fileTitle">File</h2>
+    <p id="fileSaved" class="hint">The song is saved in this browser as you work.</p>
     <div class="fields one">
       <div class="field"><label for="projNameInput">Name</label><span class="with-action"><input id="projNameInput" type="text" aria-label="Project name"><button type="button" id="renameBtn">Rename</button></span></div>
     </div>
@@ -366,7 +367,7 @@
       <button type="button" id="exportBtn" title="One zip of the project and its audio, to open later">Export zip</button>
       <label class="file-button" title="Open a project zip, from this or an older Earworm">Import zip <input id="importFile" type="file" accept=".zip,application/zip" aria-label="Import a project zip"></label>
     </div>
-    <h3>Projects <button type="button" class="help" popovertarget="h-projects" aria-label="About saving">?</button></h3>
+    <h3>Songs in this browser <button type="button" class="help" popovertarget="h-projects" aria-label="About saving">?</button></h3>
     <div id="h-projects" class="bubble" popover>The song is saved in this browser as you edit; Save writes it at once. Save as keeps a copy under the name above. A zip holds the project and its audio and opens in a later Earworm.</div>
     <div class="fields one">
       <div class="field"><label for="openList">Open</label><span class="with-action"><select id="openList" aria-label="Saved projects"></select><button type="button" id="openBtn">Open</button></span></div>
@@ -379,7 +380,7 @@
     <h3>Tidy</h3>
     <div class="actions">
       <button type="button" id="cleanBtn" title="Removes takes and sources nothing in the song or in Undo still uses">Clean up</button>
-      <button type="button" id="deleteBtn" class="danger push">Delete project…</button>
+      <button type="button" id="deleteBtn" class="danger push">Delete this song…</button>
     </div>
     <form method="dialog"><button type="submit">Close</button></form>
   </dialog>

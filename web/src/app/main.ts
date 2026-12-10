@@ -282,7 +282,12 @@ async function main(): Promise<void> {
       return l.id !== app.ui.layerId && (!c || (!c.take && (c.kind === 'beat' ? c.hits.length === 0 : c.notes.length === 0)));
     });
     // Every layer has a line: the step after that is keeping it.
-    if (!other) return [['Export the mix', () => btn('fileBtn').click()]];
+    if (!other) {
+      return [
+        ...(app.doc.name && app.doc.name !== 'Untitled' ? [] : [['Name the song', () => btn('projectName').click()] as Next]),
+        ['Export the mix', () => btn('fileBtn').click()],
+      ];
+    }
     const beat = other.kind === 'beat';
     return [[beat ? 'Add a beat under it' : `Add a line on ${other.name}`, () => {
       cursor.col = app.doc.layers.indexOf(other);
@@ -1936,24 +1941,31 @@ async function main(): Promise<void> {
     for (const r of rows) {
       const o = document.createElement('option');
       o.value = r.id;
-      o.textContent = r.name || 'Untitled';
+      // The time it was last changed tells two songs of one name apart.
+      const when = new Date(r.updated).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+      o.textContent = `${r.name || 'Untitled'} · ${r.id === app.doc.id ? 'open now' : when}`;
       if (r.id === app.doc.id) o.selected = true;
       sel.append(o);
     }
   }
 
-  btn('fileBtn').addEventListener('click', () => { void refreshOpenList().then(() => $<HTMLDialogElement>('fileDialog').showModal()); });
+  /** Open File, saying first where the song is kept. */
+  async function openFile(): Promise<void> {
+    await refreshOpenList();
+    $('fileSaved').textContent = storageNote || (db.pending ? 'Saving the song in this browser…' : 'The song is saved in this browser as you work. Nothing is uploaded.');
+    $<HTMLDialogElement>('fileDialog').showModal();
+  }
+  btn('fileBtn').addEventListener('click', () => { void openFile(); });
   // The song's name in the transport opens the same dialog with the name ready to type over.
-  btn('projectName').addEventListener('click', () => {
-    void refreshOpenList().then(() => { $<HTMLDialogElement>('fileDialog').showModal(); num('projNameInput').select(); });
-  });
+  btn('projectName').addEventListener('click', () => { void openFile().then(() => num('projNameInput').select()); });
   num('projNameInput').addEventListener('keydown', (e) => {
     if (e.key !== 'Enter') return;
     e.preventDefault();
     btn('renameBtn').click();
     $<HTMLDialogElement>('fileDialog').close();
   });
-  btn('newBtn').addEventListener('click', () => { void session.create('Untitled'); });
+  const closeFile = () => $<HTMLDialogElement>('fileDialog').close();
+  btn('newBtn').addEventListener('click', () => { closeFile(); void session.create('Untitled'); });
   btn('saveBtn').addEventListener('click', async () => { await db.flush(); $('capStatus').textContent = 'Saved.'; acted('save'); });
   btn('saveAsBtn').addEventListener('click', async () => {
     const name = num('projNameInput').value.trim() || `${app.doc.name} copy`;
@@ -1977,7 +1989,10 @@ async function main(): Promise<void> {
   });
   btn('openBtn').addEventListener('click', async () => {
     const id = $<HTMLSelectElement>('openList').value;
-    if (id && (await session.open(id)) && session.historyReset) $('capStatus').textContent = UPGRADED;
+    if (!id || !(await session.open(id))) return;
+    closeFile();
+    $('capStatus').textContent = session.historyReset ? UPGRADED
+      : `Opened ${app.doc.name || 'Untitled'}.${songIsEmpty(app.doc) ? '' : ' Press Play, or Space, to hear it.'}`;
   });
   btn('exportBtn').addEventListener('click', async () => {
     const { bytes, missing } = await exportProject(app.doc, (ref) => session.blobs.get(ref));
@@ -2033,6 +2048,7 @@ async function main(): Promise<void> {
       if (!got.doc.name) got.doc.name = file.name.replace(/\.zip$/i, '');
       await session.adopt(got.doc);
       await writeBlobs(got.blobs, got.doc);
+      closeFile();
       $('capStatus').textContent = historyResets(got.savedSchema)
         ? `Imported ${got.doc.name}. It was saved by an earlier version, so its undo history starts fresh.`
         : `Imported ${got.doc.name}.`;
