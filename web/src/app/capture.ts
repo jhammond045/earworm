@@ -151,11 +151,26 @@ export class AppCapture implements RecordHooks {
 
   private micNode: MediaStreamAudioSourceNode | null = null;
 
-  async enableMic(): Promise<void> {
+  async enableMic(onEnded?: () => void): Promise<void> {
     const { app } = this;
     if (!app.host || app.stream) return;
-    app.stream = await navigator.mediaDevices.getUserMedia(micConstraints());
-    this.micNode = app.host.connectMic(app.stream);
+    if (!navigator.mediaDevices?.getUserMedia) {
+      throw new DOMException('Microphone access is unavailable in this browser or context.', 'SecurityError');
+    }
+    const stream = await navigator.mediaDevices.getUserMedia(micConstraints());
+    app.stream = stream;
+    this.micNode = app.host.connectMic(stream);
+    for (const track of stream.getAudioTracks()) {
+      track.addEventListener('ended', () => {
+        if (app.stream !== stream) return;
+        if (this.cap?.mic) this.cancel();
+        this.micNode?.disconnect();
+        this.micNode = null;
+        app.stream = null;
+        this.status('Microphone disconnected. Playback still works; press Mic to reconnect.');
+        onEnded?.();
+      }, { once: true });
+    }
     this.status('Mic on. Hold Capture, or hold C.');
   }
 
@@ -333,6 +348,9 @@ export class AppCapture implements RecordHooks {
         ? `${pass.poly.notes.length} notes (Poly, ${pass.opts.instrument}, up to ${pass.opts.channels} at once)`
         : layer.kind === 'beat' ? `${sp!.hits.length} hits` : `${sp!.notes.length} notes`;
       this.status(`Imported ${file.name}: ${(n / FRAME_RATE).toFixed(1)} s, ${what}.${needsInput ? ' The layer plays the file’s own sound.' : ''}`);
+    } catch (e) {
+      this.status('');
+      throw e;
     } finally {
       this.busy = false;
     }

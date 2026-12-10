@@ -218,18 +218,25 @@ async function main(): Promise<void> {
     if (panel && window.matchMedia('(max-width: 959px)').matches) showPanel(panel);
   }
 
-  /** The transport's mic toggle, and the chip naming the MIDI inputs Perform is connected to. */
+  /** The transport's mic toggle, and the chip naming suspended audio or connected MIDI inputs. */
   function paintAudioChip(): void {
     const chip = $('audioState');
     const midi = perform.midiNames();
-    const text = midi.length ? `MIDI ${midi.join(', ')}` : '';
+    const suspended = !!app.ctx && app.ctx.state === 'suspended';
+    const parts: string[] = [];
+    if (suspended) parts.push('Audio paused');
+    if (midi.length) parts.push(`MIDI ${midi.join(', ')}`);
+    const text = parts.join(' · ');
     if (chip.textContent !== text) chip.textContent = text;
-    chip.hidden = !text;
+    if (chip.hidden !== !text) chip.hidden = !text;
+    if (chip.classList.contains('warn') !== suspended) chip.classList.toggle('warn', suspended);
     const mic = btn('micBtn');
-    const on = !!app.stream;
-    if (mic.getAttribute('aria-pressed') !== String(on)) {
-      mic.setAttribute('aria-pressed', String(on));
-      mic.textContent = on ? 'Mic on' : 'Mic';
+    if (mic.getAttribute('aria-busy') !== 'true') {
+      const on = !!app.stream;
+      if (mic.getAttribute('aria-pressed') !== String(on)) {
+        mic.setAttribute('aria-pressed', String(on));
+        mic.textContent = on ? 'Mic on' : 'Mic';
+      }
     }
   }
 
@@ -253,9 +260,14 @@ async function main(): Promise<void> {
         : `Play ${l?.name ?? 'the layer'} from the keys here, or A W S E D F on the keyboard. Press Record (R) to keep what you play.`;
     }
     document.body.dataset.place = place;
-    for (const id of PLACES) $(`tab-${id}`).setAttribute('aria-selected', String(id === place));
+    for (const id of PLACES) {
+      const tab = $(`tab-${id}`);
+      const on = id === place;
+      tab.setAttribute('aria-selected', String(on));
+      tab.tabIndex = on ? 0 : -1;
+    }
     synth.performShown = place === 'perform';
-    perform.active = place === 'perform';
+    perform.setActive(place === 'perform');
     if (place === 'perform') perform.render();
     timeline.invalidate();
   }
@@ -336,13 +348,19 @@ async function main(): Promise<void> {
 
   function renderLayers(): void {
     const list = $('layerList');
+    const keepFocus = document.activeElement instanceof HTMLElement && list.contains(document.activeElement);
     list.replaceChildren();
+    let selectedEl: HTMLButtonElement | null = null;
     app.doc.layers.forEach((l, i) => {
+      const isSelected = l.id === app.ui.layerId;
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'layer' + (l.id === app.ui.layerId ? ' on' : '');
+      b.className = 'layer' + (isSelected ? ' on' : '');
       b.setAttribute('role', 'option');
-      b.setAttribute('aria-selected', String(l.id === app.ui.layerId));
+      b.setAttribute('aria-selected', String(isSelected));
+      b.tabIndex = isSelected ? 0 : -1;
+      b.dataset.layerIdx = String(i);
+      if (isSelected) selectedEl = b;
       const sw = document.createElement('span');
       sw.className = 'sw';
       sw.dataset.kind = l.kind;
@@ -375,70 +393,116 @@ async function main(): Promise<void> {
       });
       list.append(b);
     });
+    if (keepFocus && selectedEl) (selectedEl as HTMLButtonElement).focus();
   }
+  $('layerList').addEventListener('keydown', (e) => {
+    const n = app.doc.layers.length;
+    if (!n) return;
+    const cur = Math.max(0, app.doc.layers.findIndex((l) => l.id === app.ui.layerId));
+    let next = -1;
+    if (e.key === 'ArrowDown') next = (cur + 1) % n;
+    else if (e.key === 'ArrowUp') next = (cur + n - 1) % n;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = n - 1;
+    if (next < 0) return;
+    e.preventDefault();
+    cursor.col = next;
+    app.ui.layerId = app.doc.layers[next].id;
+    app.ui.changed();
+  });
+
+  let patternSec: ReturnType<typeof section> | null = null;
+  let patternLayers: Project['layers'] | null = null;
+  let cursorCell: HTMLButtonElement | null = null;
+  let lastPlayRow = -1;
+  let playRowEl: HTMLElement | null = null;
 
   function renderPattern(): void {
     const sec = section();
-    const table = $('pattern');
+    const table = $<HTMLTableElement>('pattern');
     const keepFocus = document.activeElement instanceof HTMLElement && table.contains(document.activeElement);
-    if (!sec) { table.replaceChildren(); return; }
+    if (!sec) {
+      table.replaceChildren();
+      patternSec = null;
+      patternLayers = null;
+      cursorCell = null;
+      lastPlayRow = -1;
+      playRowEl = null;
+      return;
+    }
     const rows = rowCount(sec);
     if (cursor.row >= rows) cursor.row = rows - 1;
     if (cursor.col >= app.doc.layers.length) cursor.col = Math.max(0, app.doc.layers.length - 1);
-    const thead = document.createElement('thead');
-    const hr = document.createElement('tr');
-    const corner = document.createElement('th');
-    corner.textContent = sec.feel === 'grid' ? 'Beat' : 'Sec';
-    hr.append(corner);
-    for (const l of app.doc.layers) {
-      const th = document.createElement('th');
-      th.textContent = l.name;
-      th.scope = 'col';
-      hr.append(th);
-    }
-    thead.append(hr);
-    const tb = document.createElement('tbody');
-    for (let r = 0; r < rows; r++) {
-      const tr = document.createElement('tr');
-      tr.dataset.row = String(r);
-      if (sec.feel === 'grid' && r % STEPS_PER_BEAT === 0) tr.classList.add('beat');
-      const num = document.createElement('td');
-      num.className = 'num';
-      num.textContent = sec.feel === 'grid' ? `${Math.floor(r / STEPS_PER_BEAT) + 1}.${(r % STEPS_PER_BEAT) + 1}` : (r / STEPS_PER_BEAT).toFixed(2);
-      tr.append(num);
-      app.doc.layers.forEach((l, c) => {
-        const td = document.createElement('td');
-        const view = cellView(sec, l, r);
-        const cell = document.createElement('button');
-        cell.type = 'button';
-        cell.className = 'cell' + (view.eventId ? ' has' : '') + (cursor.row === r && cursor.col === c ? ' cursor' : '');
-        cell.textContent = view.label;
-        cell.title = view.title;
-        cell.setAttribute('role', 'gridcell');
-        cell.setAttribute('aria-label', `${l.name}, row ${r + 1}, ${view.label}`);
-        cell.tabIndex = cursor.row === r && cursor.col === c ? 0 : -1;
-        cell.addEventListener('click', () => {
-          cursor = { row: r, col: c };
-          app.ui.layerId = l.id;
-          // Said once: a single press only moves the cursor, which reads as nothing happening.
-          if (!view.eventId && !gridHinted) {
-            gridHinted = true;
-            $('capStatus').textContent = `Double-click, or press Enter, to write a ${l.kind === 'beat' ? 'hit' : 'note'} here. Delete removes one.`;
-          }
-          if (view.eventId) app.ui.select(l.id, [view.eventId]);
-          else app.ui.changed();
+    const sameGrid = sec === patternSec && app.doc.layers === patternLayers && table.tBodies.length > 0;
+    if (sameGrid) {
+      const nextCell = table.querySelector<HTMLButtonElement>(`tr[data-row="${cursor.row}"] td:nth-child(${cursor.col + 2}) button`);
+      if (nextCell && nextCell !== cursorCell) {
+        if (cursorCell) { cursorCell.classList.remove('cursor'); cursorCell.tabIndex = -1; }
+        nextCell.classList.add('cursor');
+        nextCell.tabIndex = 0;
+        cursorCell = nextCell;
+      }
+      if (keepFocus && cursorCell && document.activeElement !== cursorCell) cursorCell.focus();
+    } else {
+      patternSec = sec;
+      patternLayers = app.doc.layers;
+      cursorCell = null;
+      lastPlayRow = -1;
+      playRowEl = null;
+      const thead = document.createElement('thead');
+      const hr = document.createElement('tr');
+      const corner = document.createElement('th');
+      corner.textContent = sec.feel === 'grid' ? 'Beat' : 'Sec';
+      hr.append(corner);
+      for (const l of app.doc.layers) {
+        const th = document.createElement('th');
+        th.textContent = l.name;
+        th.scope = 'col';
+        hr.append(th);
+      }
+      thead.append(hr);
+      const tb = document.createElement('tbody');
+      for (let r = 0; r < rows; r++) {
+        const tr = document.createElement('tr');
+        tr.dataset.row = String(r);
+        if (sec.feel === 'grid' && r % STEPS_PER_BEAT === 0) tr.classList.add('beat');
+        const num = document.createElement('td');
+        num.className = 'num';
+        num.textContent = sec.feel === 'grid' ? `${Math.floor(r / STEPS_PER_BEAT) + 1}.${(r % STEPS_PER_BEAT) + 1}` : (r / STEPS_PER_BEAT).toFixed(2);
+        tr.append(num);
+        app.doc.layers.forEach((l, c) => {
+          const td = document.createElement('td');
+          const view = cellView(sec, l, r);
+          const cell = document.createElement('button');
+          cell.type = 'button';
+          const isCur = cursor.row === r && cursor.col === c;
+          cell.className = 'cell' + (view.eventId ? ' has' : '') + (isCur ? ' cursor' : '');
+          cell.textContent = view.label;
+          cell.title = view.title;
+          cell.setAttribute('role', 'gridcell');
+          cell.setAttribute('aria-label', `${l.name}, row ${r + 1}, ${view.label}`);
+          cell.tabIndex = isCur ? 0 : -1;
+          if (isCur) cursorCell = cell;
+          cell.addEventListener('click', () => {
+            cursor = { row: r, col: c };
+            app.ui.layerId = l.id;
+            // Said once: a single press only moves the cursor, which reads as nothing happening.
+            if (!view.eventId && !gridHinted) {
+              gridHinted = true;
+              $('capStatus').textContent = `Double-click, or press Enter, to write a ${l.kind === 'beat' ? 'hit' : 'note'} here. Delete removes one.`;
+            }
+            if (view.eventId) app.ui.select(l.id, [view.eventId]);
+            else app.ui.changed();
+          });
+          cell.addEventListener('dblclick', () => { cursor = { row: r, col: c }; addAtCursor(); });
+          td.append(cell);
+          tr.append(td);
         });
-        cell.addEventListener('dblclick', () => { cursor = { row: r, col: c }; addAtCursor(); });
-        td.append(cell);
-        tr.append(td);
-      });
-      tb.append(tr);
-    }
-    table.replaceChildren(thead, tb);
-    table.tabIndex = -1;
-    if (keepFocus) {
-      const cell = table.querySelector(`tr[data-row="${cursor.row}"] td:nth-child(${cursor.col + 2}) button`);
-      if (cell instanceof HTMLElement) cell.focus();
+        tb.append(tr);
+      }
+      table.replaceChildren(thead, tb);
+      table.tabIndex = -1;
+      if (keepFocus && cursorCell) (cursorCell as HTMLButtonElement).focus();
     }
     const morph = sec.clips[app.ui.layerId]?.morph ?? [];
     const box = $('morphList');
@@ -993,10 +1057,20 @@ async function main(): Promise<void> {
       if (e.shiftKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
         const sec = section();
         const l = app.doc.layers[cursor.col];
-        const ids = app.ui.selection.ids;
-        if (sec && l && l.kind !== 'beat' && ids.length) {
+        const cellId = sec && l ? cellView(sec, l, cursor.row).eventId : null;
+        const selIds = app.ui.selection.layerId === l?.id && app.ui.selection.ids.length ? app.ui.selection.ids : cellId ? [cellId] : [];
+        if (sec && l && selIds.length) {
           e.preventDefault();
-          app.run(() => app.store.dispatch('moveNotes', { section: sec.id, layer: l.id, ids, dt: 0, dcents: e.key === 'ArrowUp' ? 100 : -100 }));
+          if (l.kind === 'beat') {
+            const clip = sec.clips[l.id];
+            const hit = clip?.kind === 'beat' ? clip.hits.find((h) => h.id === selIds[0]) : undefined;
+            if (hit) {
+              const slot = Math.max(0, Math.min(3, hit.slot + (e.key === 'ArrowUp' ? -1 : 1)));
+              app.run(() => app.store.dispatch('setHitSlot', { section: sec.id, layer: l.id, ids: selIds, slot }));
+            }
+          } else {
+            app.run(() => app.store.dispatch('moveNotes', { section: sec.id, layer: l.id, ids: selIds, dt: 0, dcents: e.key === 'ArrowUp' ? 100 : -100 }));
+          }
         }
         return;
       }
@@ -1014,7 +1088,8 @@ async function main(): Promise<void> {
     if (e.key >= '1' && e.key <= '4') {
       const sec = section();
       const l = app.doc.layers[cursor.col];
-      const ids = app.ui.selection.layerId === l?.id ? app.ui.selection.ids : [];
+      const cellId = sec && l ? cellView(sec, l, cursor.row).eventId : null;
+      const ids = app.ui.selection.layerId === l?.id && app.ui.selection.ids.length ? app.ui.selection.ids : cellId ? [cellId] : [];
       if (sec && l?.kind === 'beat' && ids.length) {
         app.run(() => app.store.dispatch('setHitSlot', { section: sec.id, layer: l.id, ids, slot: Number(e.key) - 1 }));
       }
@@ -1904,8 +1979,15 @@ async function main(): Promise<void> {
     if (target) app.run(() => app.store.dispatch('setLane', { section: sec.id, layer: l.id, target, points: null }));
   });
   window.addEventListener('keydown', (e) => {
-    // Esc stops the song; with a dialog open it only closes the dialog.
-    if (e.key === 'Escape') { if (!document.querySelector('dialog[open]')) app.host?.stop(); return; }
+    if (e.key === 'Escape') {
+      // Let native Esc close an open dialog or help popover without stopping playback.
+      if (document.querySelector('dialog[open]') || document.querySelector(':popover-open')) return;
+      if (perform.cancelLearn()) return;
+      const playing = app.readMeters()?.[M_PLAYING] === 1;
+      if (playing || capture.holding) app.host?.stop();
+      else if (!$('error').hidden) app.clearError();
+      return;
+    }
     if (e.altKey && !e.metaKey && !e.ctrlKey && ['Digit1', 'Digit2', 'Digit3'].includes(e.code)) {
       e.preventDefault();
       const place = e.code === 'Digit1' ? 'pattern' : e.code === 'Digit2' ? 'sound' : 'perform';
@@ -2017,6 +2099,9 @@ async function main(): Promise<void> {
   btn('renameBtn').addEventListener('click', () => {
     const name = num('projNameInput').value.trim();
     if (name && app.run(() => app.store.dispatch('renameProject', { name }))) $('capStatus').textContent = `Renamed to ${name}.`;
+  });
+  num('projNameInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); btn('renameBtn').click(); }
   });
   btn('deleteBtn').addEventListener('click', async () => {
     const id = app.doc.id;
@@ -2189,6 +2274,38 @@ async function main(): Promise<void> {
   for (const id of PLACES) {
     btn(`tab-${id}`).addEventListener('click', () => showPanel(id));
   }
+  document.querySelector('.places')?.addEventListener('keydown', (e) => {
+    const ke = e as KeyboardEvent;
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(ke.key)) return;
+    const tabs = PLACES.map((id) => btn(`tab-${id}`)).filter((b) => getComputedStyle(b).display !== 'none');
+    const cur = tabs.indexOf(document.activeElement as HTMLButtonElement);
+    if (cur < 0 || tabs.length < 2) return;
+    ke.preventDefault();
+    const next = ke.key === 'Home' ? 0 : ke.key === 'End' ? tabs.length - 1
+      : (cur + (ke.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length;
+    const id = tabs[next].id.replace('tab-', '');
+    showPanel(id);
+    tabs[next].focus();
+  });
+  // Skip links on narrow screens must activate the target panel before focusing it.
+  document.querySelectorAll<HTMLAnchorElement>('a.skip').forEach((link) => {
+    link.addEventListener('click', (e) => {
+      const targetId = link.getAttribute('href')?.slice(1);
+      if (!targetId) return;
+      if (targetId === 'panel-sound') showPanel('sound');
+      else if (targetId === 'panel-pattern') showPanel('pattern');
+      const target = document.getElementById(targetId);
+      if (target) { e.preventDefault(); target.focus(); target.scrollIntoView({ block: 'nearest' }); }
+    });
+  });
+  // Clicking outside a modal dialog (on its backdrop) closes it cleanly.
+  document.querySelectorAll<HTMLDialogElement>('dialog').forEach((dlg) => {
+    dlg.addEventListener('click', (e) => {
+      if (e.target !== dlg || !dlg.matches(':modal')) return;
+      const r = dlg.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dlg.close();
+    });
+  });
   btn('setupBtn').addEventListener('click', () => $<HTMLDialogElement>('setupDialog').showModal());
   btn('keysBtn').addEventListener('click', () => $<HTMLDialogElement>('keysDialog').showModal());
   btn('learnKeys').addEventListener('click', () => { $<HTMLDialogElement>('helpDialog').close(); $<HTMLDialogElement>('keysDialog').showModal(); });
@@ -2211,10 +2328,39 @@ async function main(): Promise<void> {
 
   // ---- audio and the mic, opened by the first press that needs them
 
+  btn('errorDismiss').addEventListener('click', () => app.clearError());
+
+  function micErrorMessage(e: unknown): string {
+    const err = e as DOMException | Error | null;
+    const name = err?.name ?? '';
+    if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+      return 'No microphone: permission was denied. Allow the mic in your browser’s address bar, then press Mic again. Everything but singing still works.';
+    }
+    if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+      return 'No microphone was found. Connect a microphone, then press Mic again. Everything but singing still works.';
+    }
+    if (name === 'NotReadableError' || name === 'TrackStartError') {
+      return 'The microphone is in use by another app or unavailable. Close the other app, then press Mic again.';
+    }
+    if (name === 'SecurityError' || !navigator.mediaDevices?.getUserMedia) {
+      return 'Microphone access is unavailable in this browser or context (requires HTTPS or localhost). Playback still works.';
+    }
+    const msg = err && 'message' in err && err.message ? err.message : String(e);
+    return `No microphone: ${msg}. Press Mic to try again.`;
+  }
+
+  const onMicEnded = () => {
+    paintAudioChip();
+    app.refreshAll();
+  };
+
   /** Open the audio engine. Null when it could not start; the reason is on the error line. */
   async function openAudio(): Promise<KlontHost | null> {
     let ctx: AudioContext | null = null;
     try {
+      if (typeof AudioContext === 'undefined') {
+        throw new Error('This browser does not support Web Audio (AudioContext).');
+      }
       ctx = new AudioContext({ latencyHint: 'interactive' });
       app.ctx = ctx;
       $('engineStatus').textContent = 'Loading the sound…';
@@ -2227,6 +2373,12 @@ async function main(): Promise<void> {
       app.sync.reset();
       await app.sync.request(app.doc);
       pushMetro(app.doc);
+      ctx.addEventListener('statechange', () => {
+        paintAudioChip();
+        if (ctx?.state === 'suspended') {
+          $('capStatus').textContent = 'Audio paused by the browser. Press Play to resume.';
+        }
+      });
       const iso = typeof crossOriginIsolated === 'boolean' && crossOriginIsolated ? '' : ' This page is not cross-origin isolated.';
       $('engineStatus').textContent = host.mode === 'shared' ? 'Sound on' : 'Sound on (compatibility mode)';
       $('engineStatus').title = `${host.mode === 'shared' ? 'Shared' : 'Fallback'} audio, ${ctx.sampleRate} Hz.${iso}`;
@@ -2234,7 +2386,7 @@ async function main(): Promise<void> {
       return host;
     } catch (e) {
       app.fail(e instanceof Error ? e.message : String(e));
-      if (!app.host) { void ctx?.close(); app.ctx = null; }
+      if (!app.host) { void ctx?.close(); app.ctx = null; app.stream?.getTracks().forEach((t) => t.stop()); app.stream = null; }
       $('engineStatus').textContent = 'The sound did not start.';
       return null;
     }
@@ -2246,23 +2398,34 @@ async function main(): Promise<void> {
     waking ??= openAudio().finally(() => { waking = null; });
     return waking;
   }
+  let enablingMic = false;
   /** Turn the mic on (the browser asks the first time). `then` says what to do with it. */
   async function micOn(then: string): Promise<boolean> {
-    if (!(await wake())) return false;
-    if (app.stream) return true;
+    if (app.host && app.stream) return true;
+    if (enablingMic) return false;
+    enablingMic = true;
+    const b = btn('micBtn');
+    b.disabled = true;
+    b.textContent = 'Mic…';
+    b.setAttribute('aria-busy', 'true');
+    $('capStatus').textContent = 'Requesting microphone…';
     try {
-      await capture.enableMic();
+      if (!(await wake())) return false;
+      if (app.stream) return true;
+      await capture.enableMic(onMicEnded);
       $('capStatus').textContent = `Mic on. ${then}`;
       app.clearError();
-      app.refreshAll();
       return true;
     } catch (e) {
-      const err = e as DOMException;
-      const refused = err?.name === 'NotAllowedError' || err?.name === 'NotFoundError';
-      app.fail(refused
-        ? `The microphone is not available (${err.message || err.name}). Allow it for this page in the browser’s address bar, then press again. Everything but singing still works.`
-        : e instanceof Error ? e.message : String(e));
+      $('capStatus').textContent = 'Mic stayed off. Playback still works.';
+      app.fail(micErrorMessage(e));
       return false;
+    } finally {
+      b.disabled = false;
+      b.removeAttribute('aria-busy');
+      enablingMic = false;
+      paintAudioChip();
+      app.refreshAll();
     }
   }
   /** Sound a held note, opening the audio first if this is the press that needs it. A press let
@@ -2289,14 +2452,31 @@ async function main(): Promise<void> {
   });
 
   let lastMeters = 0;
+  let lastCapturing = false;
+  let lastHolding = false;
+  let lastPlaying: boolean | null = null;
+  let lastRecording: boolean | null = null;
+  let lastPosText = '';
+  let lastPosTitle = '';
   const tick = () => {
     requestAnimationFrame(tick);
     capture.poll();
     timeline.frame();
-    document.body.classList.toggle('capturing', capture.holding || capture.recording);
-    btn('capture').classList.toggle('down', capture.holding);
-    const recLabel = capture.recording ? '● Recording' : '● Record';
-    if (btn('record').textContent !== recLabel) btn('record').textContent = recLabel;
+    const capturing = capture.holding || capture.recording;
+    if (capturing !== lastCapturing) {
+      lastCapturing = capturing;
+      document.body.classList.toggle('capturing', capturing);
+    }
+    if (capture.holding !== lastHolding) {
+      lastHolding = capture.holding;
+      btn('capture').classList.toggle('down', capture.holding);
+    }
+    if (capture.recording !== lastRecording) {
+      lastRecording = capture.recording;
+      const recBtn = btn('record');
+      recBtn.textContent = capture.recording ? '● Recording' : '● Record';
+      recBtn.setAttribute('aria-pressed', String(capture.recording));
+    }
     const singing = layer();
     const stateNow = singing ? app.ui.editState(singing) : null;
     const metersNow = app.readMeters();
@@ -2314,38 +2494,57 @@ async function main(): Promise<void> {
       for (let i = 0; i < n; i++) ribbonFrames.push(recordFromFrame(raw.subarray(i * 25, i * 25 + 25)));
       ribbon.draw({ count: ribbonFrames.length, get: (back) => ribbonFrames[ribbonFrames.length - 1 - back] ?? null },
         singing?.tune.scale ?? 0, singing?.tune.root ?? 0, ribbonColors, true);
-      ribbonCanvas!.parentElement!.classList.add('drawn');
+      if (!ribbonCanvas!.parentElement!.classList.contains('drawn')) {
+        ribbonCanvas!.parentElement!.classList.add('drawn');
+      }
     }
     const m = app.readMeters();
     synth.frame(m);
     const secNow = section();
     if (m && secNow) {
       const playing = m[M_PLAYING] === 1;
-      btn('play').setAttribute('aria-pressed', String(playing));
-      btn('record').setAttribute('aria-pressed', String(capture.recording));
-      btn('play').textContent = playing ? '■ Stop' : '▶ Play';
+      if (playing !== lastPlaying) {
+        lastPlaying = playing;
+        const playBtn = btn('play');
+        playBtn.setAttribute('aria-pressed', String(playing));
+        playBtn.textContent = playing ? '■ Stop' : '▶ Play';
+      }
       const pos = m[M_SECTION_POS];
       const secPlaying = app.doc.sections[Math.round(m[M_SECTION])] ?? secNow;
-      $('posRead').textContent = playing ? positionLabel(secPlaying, pos) : positionLabel(secNow, 0);
+      const posText = playing ? positionLabel(secPlaying, pos) : positionLabel(secNow, 0);
+      if (posText !== lastPosText) {
+        lastPosText = posText;
+        $('posRead').textContent = posText;
+      }
       // The pattern grid is written time: under Meter 1's pattern the playing row skips dropped
       // beats and goes back for repeated ones.
       const row = playing ? playRow(secPlaying, writtenAt(app.doc, secPlaying, pos)) : -1;
       if (playing && playedBar(app.doc, secPlaying) !== metroBar) pushMetro(app.doc, secPlaying);
       const beat = m[M_METRO_BEAT];
-      $('posRead').title = beat >= 0 ? `Beat ${Math.round(beat) + 1} of the bar` : 'Where the song is: beat, then step, like the rows of the pattern';
-      document.querySelectorAll('#pattern tbody tr').forEach((tr) => {
-        tr.classList.toggle('play', tr instanceof HTMLElement && Number(tr.dataset.row) === row);
-      });
+      const posTitle = beat >= 0 ? `Beat ${Math.round(beat) + 1} of the bar` : 'Where the song is: beat, then step, like the rows of the pattern';
+      if (posTitle !== lastPosTitle) {
+        lastPosTitle = posTitle;
+        $('posRead').title = posTitle;
+      }
+      if (row !== lastPlayRow) {
+        lastPlayRow = row;
+        playRowEl?.classList.remove('play');
+        playRowEl = row >= 0 ? document.querySelector<HTMLElement>(`#pattern tbody tr[data-row="${row}"]`) : null;
+        playRowEl?.classList.add('play');
+      }
       if (performance.now() - lastMeters > 200) {
         lastMeters = performance.now();
         paintAudioChip();
-        document.querySelectorAll('#scopes .scope').forEach((el, i) => {
-          const voices = m[M_LAYER_VOICES + i] ?? 0;
+        document.querySelectorAll<HTMLElement>('#scopes .scope').forEach((el, i) => {
+          const voices = Math.round(m[M_LAYER_VOICES + i] ?? 0);
+          const vStr = String(voices);
+          if (el.dataset.v === vStr) return;
+          el.dataset.v = vStr;
           const bar = el.querySelector('.bar > span');
           if (bar instanceof HTMLElement) bar.style.width = `${Math.min(100, voices * 25)}%`;
           const n = el.querySelector('.voices');
-          if (n) n.textContent = String(Math.round(voices));
-          el.setAttribute('aria-valuenow', String(Math.round(voices)));
+          if (n) n.textContent = vStr;
+          el.setAttribute('aria-valuenow', vStr);
         });
       }
     }
@@ -2359,6 +2558,9 @@ async function main(): Promise<void> {
   showPanel('pattern');
   requestAnimationFrame(tick);
   let storageSnap = { usage: 0, quota: 0 };
+  let lastStorageText = '';
+  let lastStorageTitle = '';
+  let lastStorageFull = false;
   const paintStorage = () => {
     const el = $('storageStatus');
     const n = db.pending;
@@ -2367,9 +2569,11 @@ async function main(): Promise<void> {
     const full = s.quota > 0 && s.usage / s.quota >= 0.8;
     const use = s.quota > 0 ? `${(s.usage / 1e6).toFixed(1)} of ${(s.quota / 1e6).toFixed(0)} MB used` : '';
     // The numbers only matter when the browser's space is running out; until then they are a tooltip.
-    el.textContent = [save, full ? `${use}, nearly full` : ''].filter(Boolean).join(' · ');
-    el.title = use ? `Saved in this browser. ${use}.` : 'Saved in this browser.';
-    el.classList.toggle('warn', full);
+    const text = [save, full ? `${use}, nearly full` : ''].filter(Boolean).join(' · ');
+    const title = use ? `Saved in this browser. ${use}.` : 'Saved in this browser.';
+    if (text !== lastStorageText) { lastStorageText = text; el.textContent = text; }
+    if (title !== lastStorageTitle) { lastStorageTitle = title; el.title = title; }
+    if (full !== lastStorageFull) { lastStorageFull = full; el.classList.toggle('warn', full); }
   };
   const readStorage = () => storageEstimate().then((s) => { storageSnap = s; paintStorage(); }).catch(() => paintStorage());
   void readStorage();
@@ -2379,5 +2583,6 @@ async function main(): Promise<void> {
 
 main().catch((e) => {
   const el = document.getElementById('error');
-  if (el) { el.hidden = false; el.textContent = `The page could not start: ${e instanceof Error ? e.message : String(e)}`; }
+  const text = document.getElementById('errorText');
+  if (el) { el.hidden = false; (text ?? el).textContent = `The page could not start: ${e instanceof Error ? e.message : String(e)}`; }
 });

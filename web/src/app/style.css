@@ -242,13 +242,31 @@ kbd {
   padding: 0 5px; background: var(--well);
 }
 .err {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
   background: var(--danger-bg);
   color: var(--err-text);
   margin: 0;
-  padding: 8px 12px;
+  padding: 6px 12px;
   border-bottom: 1px solid var(--danger);
 }
-.err::before { content: "! "; font-family: var(--font); color: var(--danger); font-weight: 700; }
+.err #errorText { flex: 1; min-width: 0; }
+.err #errorText::before { content: "! "; font-family: var(--font); color: var(--danger); font-weight: 700; }
+.err-close {
+  flex: none;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0 6px;
+  background: transparent;
+  background-image: none;
+  border-color: var(--danger);
+  color: var(--err-text);
+  font-family: var(--font);
+  font-size: 16px;
+  line-height: 1;
+}
+.err-close:hover { background: rgba(0, 0, 0, 0.18); border-color: var(--err-text); }
 .sr { position: absolute; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .skip {
   position: absolute; left: 8px; top: -60px; z-index: 20;
@@ -310,6 +328,8 @@ select.readout { border-color: var(--line-strong); }
 }
 .chip.on { color: var(--hot); border-color: var(--accent); }
 .chip.on::before { content: "● "; }
+.chip.warn { color: var(--err-text); border-color: var(--danger); background: var(--danger-bg); }
+.chip.warn::before { content: "! "; font-family: var(--font); font-weight: 700; }
 .wide-only { display: none; }
 
 .placebar { justify-content: space-between; padding-top: 0; padding-bottom: 0; min-height: 44px; }
@@ -882,7 +902,7 @@ table.keys th[scope="rowgroup"] { padding-top: var(--s-4); color: var(--dim); fo
   :root { --ctl: 44px; }
   .cell { min-height: 40px; }
   input[type="range"] { height: 44px; }
-  .knob .to, .badge, table.matrix td button, .marklist button { min-height: 44px; min-width: 44px; }
+  .knob .to, .badge, table.matrix td button, .marklist button, .err-close { min-height: 44px; min-width: 44px; }
   .help { width: 32px; height: 32px; }
 }
 

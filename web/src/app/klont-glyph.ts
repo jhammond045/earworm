@@ -63,6 +63,16 @@ function shader(gl: WebGL2RenderingContext, type: number, src: string): WebGLSha
 export class KlontGlyph {
   private gl: WebGL2RenderingContext | null = null;
   private prog: WebGLProgram | null = null;
+  private locs: {
+    res: WebGLUniformLocation | null;
+    time: WebGLUniformLocation | null;
+    bright: WebGLUniformLocation | null;
+    grit: WebGLUniformLocation | null;
+    motion: WebGLUniformLocation | null;
+    space: WebGLUniformLocation | null;
+    noise: WebGLUniformLocation | null;
+  } | null = null;
+  private lastStatic = '';
   private readonly start = performance.now();
   readonly ok: boolean;
 
@@ -79,6 +89,15 @@ export class KlontGlyph {
     gl.linkProgram(prog);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { this.ok = false; return; }
     this.prog = prog;
+    this.locs = {
+      res: gl.getUniformLocation(prog, 'u_res'),
+      time: gl.getUniformLocation(prog, 'u_time'),
+      bright: gl.getUniformLocation(prog, 'u_bright'),
+      grit: gl.getUniformLocation(prog, 'u_grit'),
+      motion: gl.getUniformLocation(prog, 'u_motion'),
+      space: gl.getUniformLocation(prog, 'u_space'),
+      noise: gl.getUniformLocation(prog, 'u_noise'),
+    };
     const buf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
@@ -90,21 +109,30 @@ export class KlontGlyph {
   draw(v: KlontDrive, reduceMotion: boolean): void {
     const gl = this.gl;
     const prog = this.prog;
-    if (!gl || !prog) return;
+    const locs = this.locs;
+    if (!gl || !prog || !locs) return;
+    // Skip rendering while hidden (phones, short screens).
+    if (this.canvas.clientWidth === 0 || this.canvas.clientHeight === 0) return;
     const dpr = window.devicePixelRatio || 1;
     const w = Math.max(1, Math.round(this.canvas.clientWidth * dpr));
     const h = Math.max(1, Math.round(this.canvas.clientHeight * dpr));
+    if (reduceMotion) {
+      const sig = `${w}x${h}|${v.bright.toFixed(3)}|${v.grit.toFixed(3)}|${v.motion.toFixed(3)}|${v.space.toFixed(3)}|${v.noise.toFixed(3)}`;
+      if (sig === this.lastStatic) return;
+      this.lastStatic = sig;
+    } else {
+      this.lastStatic = '';
+    }
     if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; }
     gl.viewport(0, 0, w, h);
     gl.useProgram(prog);
-    const loc = (n: string) => gl.getUniformLocation(prog, n);
-    gl.uniform2f(loc('u_res'), w, h);
-    gl.uniform1f(loc('u_time'), reduceMotion ? 0 : (performance.now() - this.start) / 1000);
-    gl.uniform1f(loc('u_bright'), v.bright);
-    gl.uniform1f(loc('u_grit'), v.grit);
-    gl.uniform1f(loc('u_motion'), v.motion);
-    gl.uniform1f(loc('u_space'), v.space);
-    gl.uniform1f(loc('u_noise'), v.noise);
+    gl.uniform2f(locs.res, w, h);
+    gl.uniform1f(locs.time, reduceMotion ? 0 : (performance.now() - this.start) / 1000);
+    gl.uniform1f(locs.bright, v.bright);
+    gl.uniform1f(locs.grit, v.grit);
+    gl.uniform1f(locs.motion, v.motion);
+    gl.uniform1f(locs.space, v.space);
+    gl.uniform1f(locs.noise, v.noise);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 }

@@ -166,6 +166,30 @@ export class PerformPanel {
     if (this.midiAvailable) void this.connectIfAllowed();
   }
 
+  /** Set whether Perform is visible; leaving Perform releases any held QWERTY keys. */
+  setActive(on: boolean): void {
+    if (this.active === on) return;
+    this.active = on;
+    if (!on) this.releaseAllKeys();
+  }
+
+  /** Cancel an active MIDI learn session (e.g., on Esc). Returns true if it was active. */
+  cancelLearn(): boolean {
+    if (this.learn === 'off') return false;
+    this.learn = 'off';
+    this.status('MIDI learn cancelled.');
+    this.paintLearn();
+    return true;
+  }
+
+  private releaseAllKeys(): void {
+    for (const k of this.qkeys.values()) {
+      if (!k.held) continue;
+      k.held = false;
+      k.b.classList.remove('down');
+      k.up();
+    }
+  }
   /** The state a tapped scene left the layer in, if any (a recorded pass starts from it). */
   sceneOf(layerId: string): string | undefined {
     const k = this.scene.get(layerId);
@@ -648,8 +672,15 @@ export class PerformPanel {
         app.rec.move(l.id, (['wheel', 'bend', 'pressure'] as const)[k], Number(input.value) / 100);
       };
       input.addEventListener('input', send);
-      // The bend springs back to the centre when let go, as a bend wheel does.
-      if (k === 1) input.addEventListener('pointerup', () => { input.value = '0'; send(); });
+      // The bend springs back to the centre when let go (pointer, cancel, or keyboard).
+      if (k === 1) {
+        const springBack = () => { if (input.value !== '0') { input.value = '0'; send(); } };
+        input.addEventListener('pointerup', springBack);
+        input.addEventListener('pointercancel', springBack);
+        input.addEventListener('keyup', (e) => {
+          if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'].includes(e.key)) springBack();
+        });
+      }
       this.els[`perf${k}`] = input;
       perf.append(lab);
     });
@@ -857,16 +888,20 @@ export class PerformPanel {
       const x = layerFeature(m, name);
       const fill = el.querySelector<HTMLElement>('.fill')!;
       const num = el.querySelector<HTMLElement>('.num')!;
-      if (name === 'pitch') {
-        fill.style.width = Number.isFinite(x) ? `${Math.min(1, Math.max(0, (x - 3600) / 2400)) * 100}%` : '0';
-        num.textContent = Number.isFinite(x) ? noteName(x) : '—';
-      } else {
-        fill.style.width = Number.isFinite(x) ? `${Math.min(1, Math.max(0, x)) * 100}%` : '0';
-        num.textContent = Number.isFinite(x) ? x.toFixed(2) : '—';
-      }
+      const w = name === 'pitch'
+        ? (Number.isFinite(x) ? `${(Math.min(1, Math.max(0, (x - 3600) / 2400)) * 100).toFixed(1)}%` : '0%')
+        : (Number.isFinite(x) ? `${(Math.min(1, Math.max(0, x)) * 100).toFixed(1)}%` : '0%');
+      const text = name === 'pitch'
+        ? (Number.isFinite(x) ? noteName(x) : '—')
+        : (Number.isFinite(x) ? x.toFixed(2) : '—');
+      if (fill.style.width !== w) fill.style.width = w;
+      if (num.textContent !== text) num.textContent = text;
     });
     const i = this.app.doc.layers.indexOf(l);
-    this.els.listen?.classList.toggle('down', ((m[M_LISTEN] >>> 0) & (1 << i)) !== 0);
+    const down = ((m[M_LISTEN] >>> 0) & (1 << i)) !== 0;
+    if (this.els.listen && this.els.listen.classList.contains('down') !== down) {
+      this.els.listen.classList.toggle('down', down);
+    }
     const rec = this.els.record;
     if (rec && rec.getAttribute('aria-pressed') !== String(this.deps.recording())) {
       rec.setAttribute('aria-pressed', String(this.deps.recording()));
