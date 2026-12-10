@@ -380,8 +380,12 @@ export class AppCapture implements RecordHooks {
     });
     app.ui.select(a.layerId, []);
     app.clearError();
-    const what = layer.kind === 'beat' ? `${sp.hits.length} hits` : `${sp.notes.length} notes`;
-    this.status(`Placed ${what}${a.pass ? `, and ${this.passWhat(a.pass)}` : ''}.`);
+    const count = layer.kind === 'beat' ? sp.hits.length : sp.notes.length;
+    const what = `${count} ${layer.kind === 'beat' ? 'hits' : 'notes'}`;
+    // A take nothing was read from is said plainly, and is not offered the steps that follow a take.
+    this.status(count === 0 && !a.pass
+      ? `No ${layer.kind === 'beat' ? 'hits' : 'notes'} found in that take. Sing a little louder or closer to the mic, then try again.`
+      : `Placed ${what} on ${layer.name}${a.pass ? `, and ${this.passWhat(a.pass)}` : ''}.`);
   }
 
   /** A poly take (docs/poly.md P3): the note model reads the take in the analysis worker; its

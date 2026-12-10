@@ -237,28 +237,61 @@ async function main(): Promise<void> {
   wideScreen.addEventListener('change', () => showPanel(document.body.dataset.place ?? 'pattern'));
 
   /** The next step after a take or a pass, offered in the status line (docs/ui.md "How one feature leads to the next"). */
-  let nextAction: (() => void) | null = null;
-  function setNext(label: string, act: (() => void) | null): void {
-    const b = btn('nextStep');
-    nextAction = act;
-    b.hidden = !act;
-    b.textContent = label;
+  type Next = [label: string, act: () => void];
+  /** Put the next steps in the status line as buttons; with none, clear them. A press clears them too. */
+  function setNext(...steps: Next[]): void {
+    $('nextSteps').replaceChildren(...steps.map(([label, act]) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'next';
+      b.textContent = label;
+      b.addEventListener('click', () => { setNext(); act(); });
+      return b;
+    }));
+  }
+  const NEXT_SOUND: Next = ['Pick its sound', () => {
+    showPanel('sound');
+    synth.setView('simple');
+    $('preset').focus();
+    $('capStatus').textContent = 'Pick a Preset: the layer plays in the new sound at once.';
+    setNext(...nextLayer());
+  }];
+  /** After one layer has a line: the first layer with nothing in this section, offered as the next take;
+   *  with none left, File, where Export mix is. */
+  function nextLayer(): Next[] {
+    const sec = section();
+    const other = app.doc.layers.find((l) => {
+      const c = sec?.clips[l.id];
+      return l.id !== app.ui.layerId && (!c || (!c.take && (c.kind === 'beat' ? c.hits.length === 0 : c.notes.length === 0)));
+    });
+    // Every layer has a line: the step after that is keeping it.
+    if (!other) return [['Export the mix', () => btn('fileBtn').click()]];
+    const beat = other.kind === 'beat';
+    return [[beat ? 'Add a beat under it' : `Add a line on ${other.name}`, () => {
+      cursor.col = app.doc.layers.indexOf(other);
+      app.ui.layerId = other.id;
+      app.ui.changed();
+      showPanel('pattern');
+      $('capStatus').textContent = `${other.name} is selected. Hold Capture and ${beat ? 'beatbox a bar: boom, tss, ka, tss' : 'sing its line'}.`;
+    }]];
   }
   function offerNext(s: string): void {
     if (/^(Placed|Imported)/.test(s)) {
       const sec = section();
       const l = layer();
       const clip = sec && l ? sec.clips[l.id] : undefined;
-      if (sec?.feel === 'grid' && clip && !clip.flex?.on) {
-        setNext('Quantize it', () => { showPanel('pattern'); btn('quantize').click(); });
-        return;
-      }
-    }
-    if (/^Recorded/.test(s)) {
-      setNext('See it on the track', () => { showPanel('pattern'); $('timeline').scrollIntoView({ block: 'nearest' }); });
+      const steps: Next[] = [];
+      if (app.readMeters()?.[M_PLAYING] !== 1) steps.push(['Hear it', () => { void playFromTop(); }]);
+      if (sec?.feel === 'grid' && clip && !clip.flex?.on) steps.push(['Quantize it', () => { showPanel('pattern'); btn('quantize').click(); }]);
+      steps.push(NEXT_SOUND);
+      setNext(...steps);
       return;
     }
-    setNext('', null);
+    if (/^Recorded/.test(s)) {
+      setNext(['See it on the track', () => { showPanel('pattern'); $('timeline').scrollIntoView({ block: 'nearest' }); }]);
+      return;
+    }
+    setNext();
   }
 
   // ---- panels
@@ -1084,7 +1117,8 @@ async function main(): Promise<void> {
     const grid = clip.timeSnap > 0 ? clip.timeSnap : PPQ / 4;
     if (app.run(() => app.store.dispatch('setFlex', { section: sec.id, layer: l.id, flex: quantizeFlex(clip.flex, grid) }))) {
       $<HTMLDetailsElement>('flexBox').open = true;
-      setNext('', null);
+      $('capStatus').textContent = 'Quantized: it now plays on the grid. Strength, under Feel, lets some of your own timing back in.';
+      setNext(NEXT_SOUND);
       acted('quantize');
     }
   });
@@ -1793,7 +1827,7 @@ async function main(): Promise<void> {
     await openDemo('melody');
     await playFromTop();
     $('capStatus').textContent = 'This is the Melody demo. Space stops and starts it. Try another Preset while it plays.';
-    setNext('Start your own song', () => { app.host?.stop(); void session.create('Untitled'); });
+    setNext(['Start your own song', () => { app.host?.stop(); void session.create('Untitled'); }]);
   });
   btn('startLesson').addEventListener('click', () => { void startLesson(LESSONS[0]); });
   btn('record').addEventListener('click', toggleRecord);
@@ -2060,7 +2094,6 @@ async function main(): Promise<void> {
   }
   btn('setupBtn').addEventListener('click', () => $<HTMLDialogElement>('setupDialog').showModal());
   btn('keysBtn').addEventListener('click', () => $<HTMLDialogElement>('keysDialog').showModal());
-  btn('nextStep').addEventListener('click', () => { const act = nextAction; setNext('', null); act?.(); });
 
   // ---- theme: System follows prefers-color-scheme; Light and Dark are kept in this browser.
   const THEME_KEY = 'earworm.theme';

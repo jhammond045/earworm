@@ -608,7 +608,8 @@ dialog { --label-w: 8.5em; }
 .statusline .right { margin-left: auto; display: inline-flex; gap: var(--s-4); font-family: var(--font); }
 .statusline .warn { color: var(--hot); }
 .statusline .warn::before { content: "! "; }
-.statusline .next { min-height: 26px; padding: 0 10px; border-color: var(--accent); }
+.statusline .nexts { display: inline-flex; gap: var(--s-2); flex: none; }
+.statusline .next { min-height: 26px; padding: 0 10px; border-color: var(--accent); white-space: nowrap; }
 .statusline .next::after { content: " →"; }
 .tour {
   position: fixed; left: 0; right: 0; bottom: calc(var(--status-h) + var(--dock-h) + var(--places-h) + var(--safe-b));
