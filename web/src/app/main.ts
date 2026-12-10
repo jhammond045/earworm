@@ -531,7 +531,18 @@ async function main(): Promise<void> {
     const doc = app.doc;
     const sec = section();
     $('projectName').textContent = doc.name || 'Untitled';
-    $('secName').textContent = sec ? sectionLabel(doc, sec) : '—';
+    {
+      // Every section by name, and a way to add one, so the stepper is also a list.
+      const pick = $<HTMLSelectElement>('secPick');
+      const labels = doc.sections.map((s) => sectionLabel(doc, s));
+      const sig = doc.sections.map((s, i) => `${s.id}:${labels[i]}`).join('|');
+      if (pick.dataset.sig !== sig) {
+        pick.dataset.sig = sig;
+        pick.replaceChildren(...doc.sections.map((s, i) => new Option(labels[i], s.id)), new Option('+ Add a section', '+'));
+      }
+      if (sec) pick.value = sec.id;
+      btn('secPrev').disabled = btn('secNext').disabled = doc.sections.length < 2;
+    }
     if (document.activeElement !== num('bpm') && sec?.feel === 'grid') num('bpm').value = String(sec.bpm);
     num('bpm').disabled = !sec || sec.feel !== 'grid';
     if (sec && document.activeElement !== num('secRename')) num('secRename').value = sec.name;
@@ -954,7 +965,14 @@ async function main(): Promise<void> {
   function stepSection(d: number): void {
     const n = app.doc.sections.length;
     const i = app.doc.sections.findIndex((s) => s.id === app.ui.sectionId);
-    const next = app.doc.sections[(i + d + n) % n];
+    goSection(app.doc.sections[(i + d + n) % n]);
+  }
+  $<HTMLSelectElement>('secPick').addEventListener('change', () => {
+    const v = $<HTMLSelectElement>('secPick').value;
+    if (v === '+') btn('addSection').click();
+    else goSection(app.doc.sections.find((s) => s.id === v));
+  });
+  function goSection(next: Project['sections'][number] | undefined): void {
     if (!next) return;
     app.ui.sectionId = next.id;
     cursor.row = 0;
@@ -1877,6 +1895,16 @@ async function main(): Promise<void> {
   }
 
   btn('fileBtn').addEventListener('click', () => { void refreshOpenList().then(() => $<HTMLDialogElement>('fileDialog').showModal()); });
+  // The song's name in the transport opens the same dialog with the name ready to type over.
+  btn('projectName').addEventListener('click', () => {
+    void refreshOpenList().then(() => { $<HTMLDialogElement>('fileDialog').showModal(); num('projNameInput').select(); });
+  });
+  num('projNameInput').addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    btn('renameBtn').click();
+    $<HTMLDialogElement>('fileDialog').close();
+  });
   btn('newBtn').addEventListener('click', () => { void session.create('Untitled'); });
   btn('saveBtn').addEventListener('click', async () => { await db.flush(); $('capStatus').textContent = 'Saved.'; acted('save'); });
   btn('saveAsBtn').addEventListener('click', async () => {
@@ -1891,7 +1919,7 @@ async function main(): Promise<void> {
   });
   btn('renameBtn').addEventListener('click', () => {
     const name = num('projNameInput').value.trim();
-    if (name) app.run(() => app.store.dispatch('renameProject', { name }));
+    if (name && app.run(() => app.store.dispatch('renameProject', { name }))) $('capStatus').textContent = `Renamed to ${name}.`;
   });
   btn('deleteBtn').addEventListener('click', async () => {
     const id = app.doc.id;

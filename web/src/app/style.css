@@ -263,7 +263,8 @@ kbd {
   color: var(--hot);
   white-space: nowrap;
 }
-#projectName { justify-content: flex-start; max-width: 14em; overflow: hidden; text-overflow: ellipsis; }
+#projectName { justify-content: flex-start; max-width: 14em; overflow: hidden; text-overflow: ellipsis; border-radius: 0; background-image: none; font-weight: 400; }
+#secPick { min-height: var(--ctl); max-width: 16em; }
 .stepper button { min-width: var(--ctl); padding: 2px 0; }
 #bpm { width: 4.2em; }
 #play, #stop { min-width: 5em; font-weight: 700; }
@@ -651,6 +652,10 @@ table.keys th[scope="rowgroup"] { padding-top: var(--s-4); color: var(--dim); fo
   .bar { gap: var(--s-2) var(--s-3); }
   .brand { display: none; }
   #projectName { max-width: 9em; flex: 1 1 auto; }
+  #secPick { max-width: 7.6em; padding: 3px 2px 3px 6px; }
+  .cluster.tempo .lbl { font-size: 11px; }
+  .cluster.tempo label { gap: 3px; }
+  .cluster.tempo .pos { min-width: 3.4em; }
   .cluster.project { flex: 1 1 100%; }
   .cluster.aux { margin-left: 0; order: -1; position: absolute; right: var(--s-3); top: var(--s-2); }
   .transport { position: relative; }

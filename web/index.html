@@ -21,12 +21,12 @@
       <span class="cluster project">
         <span class="brand" aria-label="Earworm"><span id="logo" class="logo" aria-hidden="true">EARWORM</span></span>
         <span data-tour="file"><button type="button" id="fileBtn" title="Open, save, export">File</button></span>
-        <span id="projectName" class="readout" aria-live="polite">—</span>
+        <button type="button" id="projectName" class="readout" title="Rename this song">—</button>
       </span>
       <span class="cluster stepper" data-tour="section" role="group" aria-label="Section">
-        <button type="button" id="secPrev" aria-label="Previous section">−</button>
-        <span id="secName" class="readout" aria-live="polite">A</span>
-        <button type="button" id="secNext" aria-label="Next section">+</button>
+        <button type="button" id="secPrev" aria-label="Previous section" title="Previous section">‹</button>
+        <select id="secPick" class="readout" aria-label="Section" title="Go to a section, or add one"></select>
+        <button type="button" id="secNext" aria-label="Next section" title="Next section">›</button>
       </span>
       <span class="cluster tempo">
         <label><span class="lbl">BPM</span> <input id="bpm" type="number" min="20" max="400" step="1" value="100" aria-label="Tempo in beats per minute"></label>
