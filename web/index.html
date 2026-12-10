@@ -33,7 +33,7 @@
         <span id="posRead" class="readout pos" aria-live="off" aria-label="Position, bar and beat">1.1</span>
       </span>
       <span class="cluster play">
-        <button type="button" id="play" class="primary" disabled aria-pressed="false" aria-keyshortcuts="Space" title="Play from the start of the section (Space)">▶ Play</button>
+        <button type="button" id="play" class="primary" aria-pressed="false" aria-keyshortcuts="Space" title="Play from the start of the section (Space)">▶ Play</button>
         <button type="button" id="stop" disabled aria-keyshortcuts="Escape" title="Stop (Esc)">■ Stop</button>
       </span>
       <span class="cluster modes">
@@ -44,11 +44,9 @@
         <button type="button" id="undo" aria-label="Undo" aria-keyshortcuts="Control+Z Meta+Z" title="Undo (Ctrl or ⌘ Z)"><span class="glyph" aria-hidden="true">↶</span><span class="wide-only"> Undo</span></button>
         <button type="button" id="redo" aria-label="Redo" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z" title="Redo (Shift Ctrl or ⌘ Z)"><span class="glyph" aria-hidden="true">↷</span><span class="wide-only"> Redo</span></button>
       </span>
-      <span class="cluster audio" data-tour="start">
-        <button type="button" id="start" class="primary" title="Open the audio. The mic stays off.">Start</button>
-        <button type="button" id="startMic" title="Open the audio and the microphone. Use headphones.">Start with mic</button>
-        <button type="button" id="enableMic" hidden title="Turn the microphone on. Use headphones.">Enable mic</button>
-        <span id="audioState" class="chip" role="status">Audio off</span>
+      <span class="cluster audio" data-tour="mic">
+        <button type="button" id="micBtn" class="toggle" aria-pressed="false" title="Turn the microphone on or off. Use headphones. Nothing listens until you turn it on.">Mic</button>
+        <span id="audioState" class="chip" role="status" hidden></span>
       </span>
       <span class="cluster aux">
         <button type="button" id="setupBtn" title="Round trip, metronome, bands, theme">Setup</button>
@@ -65,9 +63,9 @@
       </nav>
       <span class="cluster takes" role="group" aria-label="Put a take on the selected layer">
         <span class="into">Into <strong id="intoLayer">—</strong></span>
-        <button type="button" id="capture" data-tour="capture" disabled aria-keyshortcuts="C" title="Hold (or hold C) to record into the selected layer. A stopped song gets a one-bar count-in.">◉ Capture</button>
-        <button type="button" id="record" class="toggle" disabled aria-pressed="false" aria-keyshortcuts="R" title="Press (or R) to record a pass, again to stop: the mic into the selected layer, and the notes, knob moves and scene taps you play, as one undo step.">● Record</button>
-        <label class="file-button" title="Put an audio file on the selected layer as a take, from the start of the section, so Feel can quantize and stretch it.">Import<span class="long">&nbsp;take</span> <input type="file" id="importTake" accept="audio/*" disabled aria-label="Import an audio file as a take"></label>
+        <button type="button" id="capture" data-tour="capture" aria-keyshortcuts="C" title="Hold (or hold C) to record into the selected layer. A stopped song gets a one-bar count-in. The first press turns the mic on.">◉ Capture</button>
+        <button type="button" id="record" class="toggle" aria-pressed="false" aria-keyshortcuts="R" title="Press (or R) to record a pass, again to stop: the mic into the selected layer, and the notes, knob moves and scene taps you play, as one undo step.">● Record</button>
+        <label class="file-button" title="Put an audio file on the selected layer as a take, from the start of the section, so Feel can quantize and stretch it.">Import<span class="long">&nbsp;take</span> <input type="file" id="importTake" accept="audio/*" aria-label="Import an audio file as a take"></label>
       </span>
     </div>
     <p id="deviceNote" class="hint device-note" hidden role="status"></p>
@@ -332,10 +330,10 @@
     </section>
   </div>
   <footer class="statusline">
-    <span id="capStatus" class="msg" role="status">Press Start to hear the song.</span>
+    <span id="capStatus" class="msg" role="status">Press Play, or Space, to hear the song. Turn the mic on to sing into it.</span>
     <button type="button" id="nextStep" class="next" hidden></button>
     <span class="right">
-      <span id="engineStatus">Audio off.</span>
+      <span id="engineStatus"></span>
       <span id="storageStatus"></span>
     </span>
   </footer>

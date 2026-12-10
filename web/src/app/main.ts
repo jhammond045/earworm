@@ -190,13 +190,19 @@ async function main(): Promise<void> {
     if (panel && window.matchMedia('(max-width: 959px)').matches) showPanel(panel);
   }
 
-  /** The transport's audio chip: the mic, and the MIDI inputs Perform is connected to. */
+  /** The transport's mic toggle, and the chip naming the MIDI inputs Perform is connected to. */
   function paintAudioChip(): void {
     const chip = $('audioState');
     const midi = perform.midiNames();
-    const text = `${app.stream ? 'Mic on' : 'Mic off'}${midi.length ? ` · MIDI ${midi.join(', ')}` : ''}`;
+    const text = midi.length ? `MIDI ${midi.join(', ')}` : '';
     if (chip.textContent !== text) chip.textContent = text;
-    chip.classList.toggle('on', !!app.stream);
+    chip.hidden = !text;
+    const mic = btn('micBtn');
+    const on = !!app.stream;
+    if (mic.getAttribute('aria-pressed') !== String(on)) {
+      mic.setAttribute('aria-pressed', String(on));
+      mic.textContent = on ? 'Mic on' : 'Mic';
+    }
   }
 
   /** A dialog the tour opened to show a step's control, closed when the tour moves on. */
@@ -548,16 +554,8 @@ async function main(): Promise<void> {
     btn('metroVoice').textContent = m.voice === 'kit' ? 'Kit' : 'Tick';
     btn('undo').disabled = !app.store.history.canUndo;
     btn('redo').disabled = !app.store.history.canRedo;
-    btn('capture').disabled = !app.host || !app.stream;
-    btn('start').hidden = !!app.host;
-    btn('startMic').hidden = !!app.host;
-    const chip = $('audioState');
-    chip.hidden = !app.host;
     paintAudioChip();
     $('intoLayer').textContent = layer()?.name ?? '—';
-    btn('record').disabled = !app.host;
-    num('importTake').disabled = !app.host;
-    btn('play').disabled = !app.host;
     btn('stop').disabled = !app.host;
     num('projNameInput').value = doc.name;
   }
@@ -920,14 +918,17 @@ async function main(): Promise<void> {
 
   // ---- transport and metronome
 
-  btn('play').addEventListener('click', async () => {
-    if (!app.host) return;
-    await app.host.ctx.resume();
+  /** Play from the start of the selected section. The first press opens the audio. */
+  async function playFromTop(): Promise<void> {
+    const host = await wake();
+    if (!host) return;
+    await host.ctx.resume();
     const i = Math.max(0, app.doc.sections.findIndex((s) => s.id === app.ui.sectionId));
-    app.host.seek(i, 0);
-    app.host.play();
+    host.seek(i, 0);
+    host.play();
     acted('play');
-  });
+  }
+  btn('play').addEventListener('click', () => { void playFromTop(); });
   btn('stop').addEventListener('click', () => app.host?.stop());
   btn('secPrev').addEventListener('click', () => stepSection(-1));
   btn('secNext').addEventListener('click', () => stepSection(1));
@@ -1072,7 +1073,7 @@ async function main(): Promise<void> {
   btn('metro').addEventListener('click', () => {
     const on = !(app.doc.metro?.on);
     app.run(() => app.store.dispatch('setMetro', { on }));
-    if (on) acted('metro');
+    acted('metro');
   });
   num('metroLevel').addEventListener('input', () => {
     const m = app.doc.metro ?? defaultMetro();
@@ -1374,8 +1375,8 @@ async function main(): Promise<void> {
   });
   let kitClip: MicClip | null = null;
   holdButton(btn('kitRecord'), () => {
-    const host = app.host;
-    if (!host || !app.stream) { app.fail('Start, then enable the mic, to record a hit.'); return; }
+    const host = needMic('Hold Record one hit and make the sound.');
+    if (!host) return;
     kitClip = new MicClip(host, host.sampleRate, MAX_SOURCE_S);
     $('kitStatus').textContent = 'Recording one hit…';
   }, () => {
@@ -1389,8 +1390,9 @@ async function main(): Promise<void> {
   let kitHeld: { i: number; cents: number } | null = null;
   holdButton(btn('kitHear'), () => {
     const l = layer();
-    const host = app.host;
-    if (!l || !host || l.kind !== 'beat') { app.fail('Pick a beat layer and press Start.'); return; }
+    if (!l || l.kind !== 'beat') { app.fail('Pick a beat layer first.'); return; }
+    const host = needAudio();
+    if (!host) return;
     const i = app.doc.layers.findIndex((x) => x.id === l.id);
     const slot = Number(kitSlot.value);
     const cents = l.kit[slot]?.cents ?? 4800;
@@ -1537,9 +1539,9 @@ async function main(): Promise<void> {
   });
 
   holdButton(btn('listen'), () => {
-    const host = app.host;
     const l = layer();
-    if (!host || !l || !app.stream) { app.fail('Start, then enable the mic, to listen.'); return; }
+    const host = needMic('Hold Listen and make the sound.');
+    if (!host || !l) return;
     const clip = new MicClip(host, host.sampleRate, MAX_SOURCE_S);
     const amount = app.ui.editState(l).influenceAmount || 1;
     const live = liveMatch(() => clip.read(), { match: (sig, rate, opts) => app.matcher().then((mm) => mm.match(sig, rate, opts)) }, (m) => {
@@ -1613,7 +1615,8 @@ async function main(): Promise<void> {
     const l = layer();
     const infl = l?.influence;
     const ctx = app.ctx;
-    if (!infl || !ctx) { app.fail(ctx ? 'This layer has no source.' : 'Press Start first.'); return; }
+    if (!infl) { app.fail('This layer has no source.'); return; }
+    if (!ctx) { needAudio(); return; }
     await session.loadGrain(infl.source);
     const data = session.grains.get(infl.source);
     if (!data) { app.fail('The source audio is not loaded yet.'); return; }
@@ -1632,8 +1635,8 @@ async function main(): Promise<void> {
   let noteHeld: { i: number; cents: number } | null = null;
   holdButton(btn('holdNote'), () => {
     const l = layer();
-    const host = app.host;
-    if (!l || !host) { app.fail('Press Start first.'); return; }
+    const host = needAudio();
+    if (!l || !host) return;
     const i = app.doc.layers.findIndex((x) => x.id === l.id);
     const cents = l.influence?.grain?.refCents ?? 4800;
     void host.ctx.resume();
@@ -1655,9 +1658,10 @@ async function main(): Promise<void> {
 
   let teachClip: { clip: MicClip; f0: number } | null = null;
   holdButton(btn('teachSlot'), () => {
-    const host = app.host;
     const l = layer();
-    if (!host || !app.stream || !l || l.kind !== 'beat') { app.fail('Start, enable the mic, and pick a beat layer.'); return; }
+    if (!l || l.kind !== 'beat') { app.fail('Pick a beat layer first.'); return; }
+    const host = needMic('Hold Teach and repeat one sound.');
+    if (!host) return;
     teachClip = { clip: new MicClip(host, host.sampleRate, MAX_SOURCE_S), f0: host.framesTotal() };
     $('kitStatus').textContent = 'Teaching… repeat one sound.';
   }, () => {
@@ -1690,8 +1694,8 @@ async function main(): Promise<void> {
   });
 
   btn('measure').addEventListener('click', async () => {
-    const host = app.host;
-    if (!host || !app.stream) { app.fail('Start with the mic, then measure. Use headphones.'); return; }
+    const host = needMic('Press Measure again. Use headphones.');
+    if (!host || !app.stream) return;
     const button = btn('measure');
     button.disabled = true;
     $('capStatus').textContent = 'Measuring the round trip…';
@@ -1727,15 +1731,30 @@ async function main(): Promise<void> {
 
   // ---- capture and keys
 
-  holdButton(btn('capture'), () => { capture.start(); acted('capture'); }, () => { void capture.end(); });
-  btn('record').addEventListener('click', () => { capture.toggleRecord(); acted('capture'); });
-  num('importTake').addEventListener('change', () => {
+  const CAPTURE_HINT = 'Hold Capture (or hold C) and sing.';
+  /** Hold to capture. With the mic off, the press turns it on and the next hold records. */
+  function captureDown(): void {
+    if (!needMic(CAPTURE_HINT)) return;
+    capture.start();
+    acted('capture');
+  }
+  /** Start a recorded pass, or end the one that runs. The first press opens the audio. */
+  function toggleRecord(): void {
+    void wake().then((host) => {
+      if (!host) return;
+      capture.toggleRecord();
+      acted('capture');
+    });
+  }
+  holdButton(btn('capture'), captureDown, () => { void capture.end(); });
+  btn('record').addEventListener('click', toggleRecord);
+  num('importTake').addEventListener('change', async () => {
     const input = num('importTake');
     const file = input.files?.[0];
     input.value = '';
     const sec = section();
     const l = layer();
-    if (!file || !sec || !l) return;
+    if (!file || !sec || !l || !(await wake())) return;
     capture.importFile(file, l.id, sec.id).catch((e) => app.fail(e instanceof Error ? e.message : String(e)));
   });
   $<HTMLSelectElement>('laneTarget').addEventListener('change', () => {
@@ -1778,33 +1797,20 @@ async function main(): Promise<void> {
     if (e.code === 'KeyC') {
       e.preventDefault();
       if (e.repeat || capture.holding) return;
-      if (!app.host || !app.stream) { $('capStatus').textContent = app.host ? 'Capture needs the mic: press Enable mic.' : 'Press Start first.'; return; }
-      capture.start();
-      acted('capture');
+      captureDown();
       return;
     }
     if (e.code === 'KeyR') {
       e.preventDefault();
-      if (e.repeat || !app.host) return;
-      capture.toggleRecord();
-      acted('capture');
+      if (!e.repeat) toggleRecord();
       return;
     }
     // On a button, a box or a tab, Space keeps its own meaning (press it); the pattern's cells are the exception.
     const onControl = e.target instanceof Element && !!e.target.closest('button:not(.cell), summary, a, input[type="checkbox"], input[type="radio"]');
     if (e.key !== ' ' || e.repeat || onControl) return;
     e.preventDefault();
-    if (app.host) {
-      const playing = app.readMeters()?.[M_PLAYING] === 1;
-      if (playing) app.host.stop();
-      else {
-        const i = Math.max(0, app.doc.sections.findIndex((s) => s.id === app.ui.sectionId));
-        void app.host.ctx.resume();
-        app.host.seek(i, 0);
-        app.host.play();
-        acted('play');
-      }
-    }
+    if (app.host && app.readMeters()?.[M_PLAYING] === 1) app.host.stop();
+    else void playFromTop();
   });
   window.addEventListener('keyup', (e) => {
     if (e.code === 'KeyC' && capture.holding) void capture.end();
@@ -2011,19 +2017,15 @@ async function main(): Promise<void> {
   }
   window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', retheme);
 
-  // ---- start
+  // ---- audio and the mic, opened by the first press that needs them
 
-  let starting = false;
-  async function start(withMic: boolean): Promise<void> {
-    if (starting || app.host) return;
-    starting = true;
-    btn('start').disabled = true;
-    btn('startMic').disabled = true;
+  /** Open the audio engine. Null when it could not start; the reason is on the error line. */
+  async function openAudio(): Promise<KlontHost | null> {
     let ctx: AudioContext | null = null;
     try {
       ctx = new AudioContext({ latencyHint: 'interactive' });
       app.ctx = ctx;
-      $('engineStatus').textContent = 'Loading the engine…';
+      $('engineStatus').textContent = 'Loading the sound…';
       const host = await KlontHost.create(ctx, { input: true, forceFallback: wantsFallback() });
       app.analysis = await Analysis.create();
       host.setBudget(0);
@@ -2033,29 +2035,58 @@ async function main(): Promise<void> {
       app.sync.reset();
       await app.sync.request(app.doc);
       pushMetro(app.doc);
-      if (withMic) await capture.enableMic();
-      else { btn('enableMic').hidden = false; $('capStatus').textContent = 'No mic. Enable mic to capture.'; }
       const iso = typeof crossOriginIsolated === 'boolean' && crossOriginIsolated ? '' : ' This page is not cross-origin isolated.';
       $('engineStatus').textContent = `${host.mode === 'shared' ? 'Shared' : 'Fallback'} audio, ${ctx.sampleRate} Hz.${iso}`;
-      acted('start');
       app.refreshAll();
+      return host;
     } catch (e) {
-      const err = e as DOMException;
-      const mic = err?.name === 'NotAllowedError' || err?.name === 'NotFoundError';
-      app.fail(mic ? `No microphone: ${err.message || err.name}. Start without the mic for playback.` : e instanceof Error ? e.message : String(e));
-      if (!app.host) { void ctx?.close(); app.ctx = null; app.stream?.getTracks().forEach((t) => t.stop()); app.stream = null; }
-      $('engineStatus').textContent = 'Not started.';
-      btn('start').disabled = false;
-      btn('startMic').disabled = false;
-    } finally {
-      starting = false;
+      app.fail(e instanceof Error ? e.message : String(e));
+      if (!app.host) { void ctx?.close(); app.ctx = null; }
+      $('engineStatus').textContent = 'The sound did not start.';
+      return null;
     }
   }
-  btn('start').addEventListener('click', () => { void start(false); });
-  btn('startMic').addEventListener('click', () => { void start(true); });
-  btn('enableMic').addEventListener('click', async () => {
-    try { await capture.enableMic(); btn('enableMic').hidden = true; app.clearError(); app.refreshAll(); }
-    catch (e) { app.fail(e instanceof Error ? e.message : String(e)); }
+  let waking: Promise<KlontHost | null> | null = null;
+  /** The audio engine, opened on the first call. Call it from a press, so the browser lets it sound. */
+  function wake(): Promise<KlontHost | null> {
+    if (app.host) return Promise.resolve(app.host);
+    waking ??= openAudio().finally(() => { waking = null; });
+    return waking;
+  }
+  /** Turn the mic on (the browser asks the first time). `then` says what to do with it. */
+  async function micOn(then: string): Promise<boolean> {
+    if (!(await wake())) return false;
+    if (app.stream) return true;
+    try {
+      await capture.enableMic();
+      $('capStatus').textContent = `Mic on. ${then}`;
+      app.clearError();
+      app.refreshAll();
+      return true;
+    } catch (e) {
+      const err = e as DOMException;
+      const refused = err?.name === 'NotAllowedError' || err?.name === 'NotFoundError';
+      app.fail(refused ? `No microphone: ${err.message || err.name}. Everything but singing into it still works.` : e instanceof Error ? e.message : String(e));
+      return false;
+    }
+  }
+  /** The engine if the audio is open. If not, this press opens it and the next one acts. */
+  function needAudio(): KlontHost | null {
+    if (app.host) return app.host;
+    void wake().then((host) => { if (host) $('capStatus').textContent = 'Sound on. Press again.'; });
+    return null;
+  }
+  /** The engine if the mic is on. If not, this press turns it on and the next one acts. */
+  function needMic(then: string): KlontHost | null {
+    if (app.host && app.stream) return app.host;
+    void micOn(then);
+    return null;
+  }
+  app.wake = wake;
+  app.micOn = () => micOn(CAPTURE_HINT);
+  btn('micBtn').addEventListener('click', () => {
+    if (app.stream) { capture.disableMic(); app.refreshAll(); }
+    else void micOn(CAPTURE_HINT);
   });
 
   let lastMeters = 0;

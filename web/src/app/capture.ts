@@ -149,12 +149,25 @@ export class AppCapture implements RecordHooks {
 
   private ready(): boolean { return !!this.app.host && !!this.app.stream && !!this.app.analysis; }
 
+  private micNode: MediaStreamAudioSourceNode | null = null;
+
   async enableMic(): Promise<void> {
     const { app } = this;
     if (!app.host || app.stream) return;
     app.stream = await navigator.mediaDevices.getUserMedia(micConstraints());
-    app.host.connectMic(app.stream);
+    this.micNode = app.host.connectMic(app.stream);
     this.status('Mic on. Hold Capture, or hold C.');
+  }
+
+  /** Stop listening: a take in progress is dropped and the browser lets go of the mic. */
+  disableMic(): void {
+    const { app } = this;
+    if (this.cap) this.cancel();
+    this.micNode?.disconnect();
+    this.micNode = null;
+    app.stream?.getTracks().forEach((t) => t.stop());
+    app.stream = null;
+    this.status('Mic off.');
   }
 
   /** Called from the animation frame: finishes a count-in, and grabs the clock once the transport is playing. */
@@ -187,7 +200,7 @@ export class AppCapture implements RecordHooks {
     const host = app.host;
     if (!host || this.cap || this.busy) return;
     const mic = !!app.stream && !!app.analysis;
-    if (!mic && !latched) { app.fail('The mic is off. Press Enable mic first.'); return; }
+    if (!mic && !latched) { app.fail('The mic is off. Press Mic to turn it on.'); return; }
     const doc = app.doc;
     const layerIdx = doc.layers.findIndex((l) => l.id === app.ui.layerId);
     if (layerIdx < 0) { app.fail('Pick a layer to capture into.'); return; }

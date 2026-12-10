@@ -100,6 +100,10 @@ export class App {
   stream: MediaStream | null = null;
   /** A recorded pass in progress (app/capture.ts), or the idle hooks. */
   rec: RecordHooks = idleRecord;
+  /** Opens the audio on the first press that needs it, and turns the mic on. Set by the app's
+   *  main; a page with its own Start button leaves them as they are. */
+  wake: () => Promise<KlontHost | null> = async () => this.host;
+  micOn: () => Promise<boolean> = async () => !!this.stream;
   /** Re-reads the document into every panel. Set by main. */
   refreshAll: () => void = () => {};
   /** Turns the periodic save-on-hide off (the crash check needs a page that does not flush on its way out). */

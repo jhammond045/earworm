@@ -3,7 +3,6 @@
 
 export type Advance =
   | 'next'
-  | 'start'
   | 'play'
   | 'metro'
   | 'note'
@@ -58,13 +57,14 @@ export const LESSONS: Lesson[] = [
     id: 'around',
     title: 'Find your way around',
     blurb: 'The transport, the pattern and the panels.',
+    demo: 'melody',
     steps: [
-      { id: 'start', title: 'Start the sound', target: 'start', advance: 'start', action: 'Press Start',
-        body: 'Earworm plays in the browser. Press Start to open the audio. Use Start with mic only when you are ready to sing; nothing turns the microphone on until you ask.' },
       { id: 'play', title: 'Play the section', target: 'transport', advance: 'play', action: 'Press Play',
-        body: 'One transport runs the whole track. Play starts at the selected section. Stop ends it. The highlighted pattern row is the beat you are hearing.' },
-      { id: 'metro', title: 'Turn on the click', target: 'metro', advance: 'metro', action: 'Turn the metronome on',
-        body: 'The click sits on the beat, louder on the downbeat. It is heard live only: a recording from the mic and an export do not contain it. Setup holds its level, the beats in a bar (also the length of the count-in), and Kit, which uses the selected beat layer’s slot instead of the plain tick.' },
+        body: 'This is a short demo song. Press Play, or Space: the first press opens the sound. One transport runs the whole track. Play starts at the selected section and Stop ends it. The highlighted pattern row is the beat you are hearing.' },
+      { id: 'mic', title: 'The mic is yours to turn on', target: 'mic', advance: 'next', action: 'Next',
+        body: 'Nothing listens until you ask. Mic turns the microphone on, and off again. Holding Capture with the mic off turns it on too.' },
+      { id: 'metro', title: 'The click', target: 'metro', advance: 'metro', action: 'Press Metro',
+        body: 'The click sits on the beat, louder on the downbeat. Metro turns it off and on. It is heard live only: a recording from the mic and an export do not contain it. Setup holds its level, the beats in a bar (also the length of the count-in), and Kit, which uses the selected beat layer’s slot instead of the plain tick.' },
       { id: 'grid', title: 'Read the pattern', target: 'pattern', advance: 'next', action: 'Next',
         body: 'Each column is a layer. Each row is a 16th note of the section. A letter is a note, a short word is a drum. The row that is playing is highlighted. Arrow keys move the cursor.' },
       { id: 'layers', title: 'Layers and sections', target: 'layers', advance: 'next', action: 'Next',
@@ -92,8 +92,8 @@ export const LESSONS: Lesson[] = [
     title: 'Capture onto the track',
     blurb: 'Hold to record, with a count-in.',
     steps: [
-      { id: 'mic', title: 'Enable the mic', target: 'start', advance: 'next', action: 'Next',
-        body: 'Start with mic, or press Enable mic after starting without one. Use wired headphones. Nothing checks for feedback or mutes the speakers.' },
+      { id: 'mic', title: 'Turn the mic on', target: 'mic', advance: 'next', action: 'Next',
+        body: 'Press Mic and allow the microphone when the browser asks. Use wired headphones. Nothing checks for feedback or mutes the speakers.' },
       { id: 'hold', title: 'Hold to capture', target: 'capture', advance: 'capture', action: 'Hold Capture',
         body: 'Hold Capture, or hold C. If the track is stopped you hear one bar of count-in, then the section starts and the take is placed where you sang. Let go to keep it. A take under half a second is ignored.' },
       { id: 'align', title: 'Line the take up', target: 'align', advance: 'next', action: 'Next',

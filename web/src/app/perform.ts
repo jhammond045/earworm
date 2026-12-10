@@ -498,8 +498,8 @@ export class PerformPanel {
     this.els.listen = listen;
     const arm = this.button(this.armed === i ? 'Armed' : 'Arm', () => {
       const host = app.host;
-      if (!host) { app.fail('Press Start first.'); return; }
-      if (!app.stream) { app.fail('The mic is off. Press Enable mic first.'); return; }
+      // The first press turns the mic on; the next one arms.
+      if (!host || !app.stream) { void app.micOn(); return; }
       const on = this.armed !== i;
       if (this.armed >= 0) host.arm(this.armed, false);
       if (on) host.arm(i, true);
@@ -574,14 +574,18 @@ export class PerformPanel {
     this.qkeys.clear();
     const play = (b: HTMLButtonElement, slot: number, cents: number, code?: string) => {
       let on: Held | null = null;
+      let want = false;
       const down = () => {
-        const host = app.host;
-        if (!host) { app.fail('Press Start first.'); return; }
-        void host.ctx.resume();
-        host.noteOn(i, cents, slot, 0.8);
-        on = { layerIdx: i, cents, rec: app.rec.noteOn(l.id, cents, slot, 0.8) };
+        want = true;
+        // The first key opens the audio, and sounds if it is still held when the audio is ready.
+        void app.wake().then((host) => {
+          if (!host || !want || on) return;
+          void host.ctx.resume();
+          host.noteOn(i, cents, slot, 0.8);
+          on = { layerIdx: i, cents, rec: app.rec.noteOn(l.id, cents, slot, 0.8) };
+        });
       };
-      const up = () => { if (on) { app.host?.noteOff(on.layerIdx, on.cents); app.rec.noteOff(on.rec); } on = null; };
+      const up = () => { want = false; if (on) { app.host?.noteOff(on.layerIdx, on.cents); app.rec.noteOff(on.rec); } on = null; };
       holdButton(b, down, up);
       if (code) {
         this.qkeys.set(code, { b, down, up, held: false });
@@ -659,7 +663,7 @@ export class PerformPanel {
     l.states.forEach((s, k) => {
       const b = this.button(s.name || `State ${k + 1}`, () => {
         const host = app.host;
-        if (!host) { app.fail('Press Start first.'); return; }
+        if (!host) { void app.wake(); return; }
         host.send(MSG_MORPH_TO, i, k, 0, l.sceneMs ?? SCENE_MS);
         app.rec.scene(l.id, s.id, l.sceneMs ?? SCENE_MS);
         this.scene.set(l.id, k);
