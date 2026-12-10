@@ -112,10 +112,16 @@ export class App {
 
   fail(msg: string): void {
     const e = $('error');
+    const text = document.getElementById('errorText');
     e.hidden = false;
-    e.textContent = msg;
+    (text ?? e).textContent = msg;
   }
-  clearError(): void { $('error').hidden = true; }
+  clearError(): void {
+    const e = $('error');
+    e.hidden = true;
+    const text = document.getElementById('errorText');
+    if (text) text.textContent = '';
+  }
 
   /** Run an edit; a command that rejects its arguments shows its plain message and the panels re-read the document. */
   run(fn: () => unknown): boolean {

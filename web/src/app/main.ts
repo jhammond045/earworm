@@ -190,13 +190,19 @@ async function main(): Promise<void> {
     if (panel && window.matchMedia('(max-width: 959px)').matches) showPanel(panel);
   }
 
-  /** The transport's audio chip: the mic, and the MIDI inputs Perform is connected to. */
+  /** The transport's audio chip: audio suspension, the mic, and connected MIDI inputs. */
   function paintAudioChip(): void {
     const chip = $('audioState');
     const midi = perform.midiNames();
-    const text = `${app.stream ? 'Mic on' : 'Mic off'}${midi.length ? ` · MIDI ${midi.join(', ')}` : ''}`;
+    const suspended = !!app.ctx && app.ctx.state === 'suspended';
+    const parts: string[] = [];
+    if (suspended) parts.push('Audio paused');
+    parts.push(app.stream ? 'Mic on' : 'Mic off');
+    if (midi.length) parts.push(`MIDI ${midi.join(', ')}`);
+    const text = parts.join(' · ');
     if (chip.textContent !== text) chip.textContent = text;
-    chip.classList.toggle('on', !!app.stream);
+    chip.classList.toggle('on', !!app.stream && !suspended);
+    chip.classList.toggle('warn', suspended);
   }
 
   /** A dialog the tour opened to show a step's control, closed when the tour moves on. */
@@ -2013,14 +2019,50 @@ async function main(): Promise<void> {
 
   // ---- start
 
+  btn('errorDismiss').addEventListener('click', () => app.clearError());
+
+  function micErrorMessage(e: unknown): string {
+    const err = e as DOMException | Error | null;
+    const name = err?.name ?? '';
+    if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+      return 'No microphone: permission was denied. Allow the mic in your browser site settings, then press Enable mic.';
+    }
+    if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+      return 'No microphone was found. Connect a microphone, then press Enable mic.';
+    }
+    if (name === 'NotReadableError' || name === 'TrackStartError') {
+      return 'The microphone is in use by another app or unavailable. Close the other app, then press Enable mic.';
+    }
+    if (name === 'SecurityError' || !navigator.mediaDevices?.getUserMedia) {
+      return 'Microphone access is unavailable in this browser or context (requires HTTPS or localhost). Playback still works.';
+    }
+    const msg = err && 'message' in err && err.message ? err.message : String(e);
+    return `No microphone: ${msg}. Press Enable mic to try again.`;
+  }
+
+  const onMicEnded = () => {
+    btn('enableMic').hidden = false;
+    btn('enableMic').disabled = false;
+    btn('enableMic').textContent = 'Enable mic';
+    app.refreshAll();
+  };
+
   let starting = false;
   async function start(withMic: boolean): Promise<void> {
     if (starting || app.host) return;
     starting = true;
+    const activeBtn = btn(withMic ? 'startMic' : 'start');
+    const origLabel = activeBtn.textContent ?? (withMic ? 'Start with mic' : 'Start');
     btn('start').disabled = true;
     btn('startMic').disabled = true;
+    activeBtn.textContent = 'Starting…';
+    activeBtn.setAttribute('aria-busy', 'true');
+    $('capStatus').textContent = 'Starting audio…';
     let ctx: AudioContext | null = null;
     try {
+      if (typeof AudioContext === 'undefined') {
+        throw new Error('This browser does not support Web Audio (AudioContext).');
+      }
       ctx = new AudioContext({ latencyHint: 'interactive' });
       app.ctx = ctx;
       $('engineStatus').textContent = 'Loading the engine…';
@@ -2033,29 +2075,70 @@ async function main(): Promise<void> {
       app.sync.reset();
       await app.sync.request(app.doc);
       pushMetro(app.doc);
-      if (withMic) await capture.enableMic();
-      else { btn('enableMic').hidden = false; $('capStatus').textContent = 'No mic. Enable mic to capture.'; }
+      ctx.addEventListener('statechange', () => {
+        paintAudioChip();
+        if (ctx?.state === 'suspended') {
+          $('capStatus').textContent = 'Audio paused by the browser. Press Play to resume.';
+        }
+      });
       const iso = typeof crossOriginIsolated === 'boolean' && crossOriginIsolated ? '' : ' This page is not cross-origin isolated.';
       $('engineStatus').textContent = `${host.mode === 'shared' ? 'Shared' : 'Fallback'} audio, ${ctx.sampleRate} Hz.${iso}`;
       acted('start');
+      if (withMic) {
+        $('capStatus').textContent = 'Requesting microphone…';
+        try {
+          await capture.enableMic(onMicEnded);
+          btn('enableMic').hidden = true;
+          app.clearError();
+        } catch (e) {
+          btn('enableMic').hidden = false;
+          $('capStatus').textContent = 'Audio is on without the mic. Press Play, or Enable mic to try again.';
+          app.fail(micErrorMessage(e));
+        }
+      } else {
+        btn('enableMic').hidden = false;
+        app.clearError();
+        $('capStatus').textContent = 'Audio is on (mic off). Press Play, or Enable mic to capture.';
+      }
       app.refreshAll();
     } catch (e) {
-      const err = e as DOMException;
-      const mic = err?.name === 'NotAllowedError' || err?.name === 'NotFoundError';
-      app.fail(mic ? `No microphone: ${err.message || err.name}. Start without the mic for playback.` : e instanceof Error ? e.message : String(e));
+      app.fail(`Audio could not start: ${e instanceof Error ? e.message : String(e)}`);
       if (!app.host) { void ctx?.close(); app.ctx = null; app.stream?.getTracks().forEach((t) => t.stop()); app.stream = null; }
       $('engineStatus').textContent = 'Not started.';
+      $('capStatus').textContent = 'Audio could not start. Press Start to try again.';
       btn('start').disabled = false;
       btn('startMic').disabled = false;
     } finally {
+      activeBtn.textContent = origLabel;
+      activeBtn.removeAttribute('aria-busy');
       starting = false;
     }
   }
   btn('start').addEventListener('click', () => { void start(false); });
   btn('startMic').addEventListener('click', () => { void start(true); });
+  let enablingMic = false;
   btn('enableMic').addEventListener('click', async () => {
-    try { await capture.enableMic(); btn('enableMic').hidden = true; app.clearError(); app.refreshAll(); }
-    catch (e) { app.fail(e instanceof Error ? e.message : String(e)); }
+    if (enablingMic || !app.host || app.stream) return;
+    enablingMic = true;
+    const b = btn('enableMic');
+    b.disabled = true;
+    b.textContent = 'Enabling mic…';
+    b.setAttribute('aria-busy', 'true');
+    $('capStatus').textContent = 'Requesting microphone…';
+    try {
+      await capture.enableMic(onMicEnded);
+      b.hidden = true;
+      app.clearError();
+      app.refreshAll();
+    } catch (e) {
+      $('capStatus').textContent = 'Mic stayed off. Audio playback still works.';
+      app.fail(micErrorMessage(e));
+    } finally {
+      b.textContent = 'Enable mic';
+      b.disabled = false;
+      b.removeAttribute('aria-busy');
+      enablingMic = false;
+    }
   });
 
   let lastMeters = 0;
@@ -2145,5 +2228,6 @@ async function main(): Promise<void> {
 
 main().catch((e) => {
   const el = document.getElementById('error');
-  if (el) { el.hidden = false; el.textContent = `The page could not start: ${e instanceof Error ? e.message : String(e)}`; }
+  const text = document.getElementById('errorText');
+  if (el) { el.hidden = false; (text ?? el).textContent = `The page could not start: ${e instanceof Error ? e.message : String(e)}`; }
 });
