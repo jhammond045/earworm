@@ -1465,14 +1465,11 @@ async function main(): Promise<void> {
   holdButton(btn('kitHear'), () => {
     const l = layer();
     if (!l || l.kind !== 'beat') { app.fail('Pick a beat layer first.'); return; }
-    const host = needAudio();
-    if (!host) return;
     const i = app.doc.layers.findIndex((x) => x.id === l.id);
     const slot = Number(kitSlot.value);
     const cents = l.kit[slot]?.cents ?? 4800;
-    void host.ctx.resume();
-    host.noteOn(i, cents, slot);
     kitHeld = { i, cents };
+    soundHeld(() => kitHeld?.i === i && kitHeld.cents === cents, i, cents, slot);
   }, () => {
     if (kitHeld) app.host?.noteOff(kitHeld.i, kitHeld.cents);
     kitHeld = null;
@@ -1688,9 +1685,10 @@ async function main(): Promise<void> {
     if (sourceNode) { stopSource(); return; }
     const l = layer();
     const infl = l?.influence;
-    const ctx = app.ctx;
     if (!infl) { app.fail('This layer has no source.'); return; }
-    if (!ctx) { needAudio(); return; }
+    await wake();
+    const ctx = app.ctx;
+    if (!ctx) return;
     await session.loadGrain(infl.source);
     const data = session.grains.get(infl.source);
     if (!data) { app.fail('The source audio is not loaded yet.'); return; }
@@ -1709,13 +1707,11 @@ async function main(): Promise<void> {
   let noteHeld: { i: number; cents: number } | null = null;
   holdButton(btn('holdNote'), () => {
     const l = layer();
-    const host = needAudio();
-    if (!l || !host) return;
+    if (!l) return;
     const i = app.doc.layers.findIndex((x) => x.id === l.id);
     const cents = l.influence?.grain?.refCents ?? 4800;
-    void host.ctx.resume();
-    host.noteOn(i, cents, l.kind === 'beat' ? Number($<HTMLSelectElement>('kitSlot').value) : 0);
     noteHeld = { i, cents };
+    soundHeld(() => noteHeld?.i === i && noteHeld.cents === cents, i, cents, l.kind === 'beat' ? Number($<HTMLSelectElement>('kitSlot').value) : 0);
     acted('source');
   }, () => {
     if (noteHeld) app.host?.noteOff(noteHeld.i, noteHeld.cents);
@@ -2165,11 +2161,15 @@ async function main(): Promise<void> {
       return false;
     }
   }
-  /** The engine if the audio is open. If not, this press opens it and the next one acts. */
-  function needAudio(): KlontHost | null {
-    if (app.host) return app.host;
-    void wake().then((host) => { if (host) $('capStatus').textContent = 'Sound on. Press again.'; });
-    return null;
+  /** Sound a held note, opening the audio first if this is the press that needs it. A press let
+   *  go before the audio was open still sounds, briefly, so the first press is never silent. */
+  function soundHeld(stillHeld: () => boolean, i: number, cents: number, slot: number): void {
+    void wake().then((host) => {
+      if (!host) return;
+      void host.ctx.resume();
+      host.noteOn(i, cents, slot);
+      if (!stillHeld()) window.setTimeout(() => host.noteOff(i, cents), 250);
+    });
   }
   /** The engine if the mic is on. If not, this press turns it on and the next one acts. */
   function needMic(then: string): KlontHost | null {
