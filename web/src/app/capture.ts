@@ -437,8 +437,11 @@ export class AppCapture implements RecordHooks {
   }
 
   private passWhat(p: Pass): string {
-    const parts = [`${p.notes.length} played notes`, `${new Set(p.moves.map((m) => `${m.layer}/${m.target}`)).size} lanes`];
-    if (p.scenes.length) parts.push(`${p.scenes.length} scene taps`);
+    const n = (count: number, one: string) => `${count} ${one}${count === 1 ? '' : 's'}`;
+    const lanes = new Set(p.moves.map((m) => `${m.layer}/${m.target}`)).size;
+    const parts = [n(p.notes.length, 'played note')];
+    if (lanes) parts.push(n(lanes, 'knob move lane'));
+    if (p.scenes.length) parts.push(n(p.scenes.length, 'scene tap'));
     return parts.join(', ');
   }
 

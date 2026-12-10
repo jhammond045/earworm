@@ -115,6 +115,7 @@ async function main(): Promise<void> {
   const taughtHits: AnalysisHit[][] = [[], [], [], []];
   startLogo($('logo'), () => capture.holding);
   let cursor = { row: 0, col: 0 };
+  let gridHinted = false;
   let listening: { layerId: string; clip: MicClip; live: LiveMatch } | null = null;
 
   /** Slider readouts: each paints its slider's value beside it, on input and after every render. */
@@ -244,6 +245,13 @@ async function main(): Promise<void> {
   const wideScreen = window.matchMedia('(min-width: 960px)');
   function showPanel(name: string): void {
     const place = wideScreen.matches && name !== 'perform' ? 'pattern' : name;
+    // Coming into Perform: how to play, and that Record is what keeps it.
+    if (place === 'perform' && document.body.dataset.place !== 'perform' && !capture.recording && !capture.holding) {
+      const l = layer();
+      $('capStatus').textContent = l?.kind === 'beat'
+        ? `Play ${l.name} from the pads, or the keys A S D F. Press Record (R) to keep what you play.`
+        : `Play ${l?.name ?? 'the layer'} from the keys here, or A W S E D F on the keyboard. Press Record (R) to keep what you play.`;
+    }
     document.body.dataset.place = place;
     for (const id of PLACES) $(`tab-${id}`).setAttribute('aria-selected', String(id === place));
     synth.performShown = place === 'perform';
@@ -410,6 +418,11 @@ async function main(): Promise<void> {
         cell.addEventListener('click', () => {
           cursor = { row: r, col: c };
           app.ui.layerId = l.id;
+          // Said once: a single press only moves the cursor, which reads as nothing happening.
+          if (!view.eventId && !gridHinted) {
+            gridHinted = true;
+            $('capStatus').textContent = `Double-click, or press Enter, to write a ${l.kind === 'beat' ? 'hit' : 'note'} here. Delete removes one.`;
+          }
           if (view.eventId) app.ui.select(l.id, [view.eventId]);
           else app.ui.changed();
         });
