@@ -46,10 +46,10 @@ import { AppCapture } from './capture';
 import { DEMOS, demoById } from './demos';
 import { cellView, playRow, positionLabel, rowCount, rowStart, STEPS_PER_BEAT } from './pattern';
 import { TutorialRunner } from './tutorial';
-import { LESSONS, type Advance } from './tutorials';
+import { LESSONS, type Advance, type Lesson } from './tutorials';
 import { KlontGlyph } from './klont-glyph';
 import { recordFromFrame } from './live-ribbon';
-import { songSeconds, uploadsToSong } from './mix';
+import { songIsEmpty, songSeconds, uploadsToSong } from './mix';
 import { tuneFromTake } from './tune';
 import { factoryPresets, parsePreset, presetFileName, presetFromLayer, presetMatches, presetText, type PresetFile } from '../presets/presets';
 import { Ribbon } from '../live/ribbon';
@@ -92,7 +92,7 @@ async function main(): Promise<void> {
   app.stopFlushOnHide = flushOnHide(db);
   if (storageNote) app.fail(storageNote);
   const tutorial = new TutorialRunner();
-  const capture = new AppCapture(app, (s) => { $('capStatus').textContent = s; offerNext(s); }, () => tutorial.event('capture') && paintTour());
+  const capture = new AppCapture(app, (s) => { $('capStatus').textContent = s; offerNext(s); paintStart(); }, () => tutorial.event('capture') && paintTour());
   const timeline = new GlTimeline(app, () => acted('timeline'));
   const glyphCanvas = document.getElementById('klont');
   const ribbonCanvas = document.getElementById('ribbon');
@@ -166,7 +166,17 @@ async function main(): Promise<void> {
   capture.listeningTo = (id) => synth.listening(id);
   capture.sceneOf = (id) => perform.sceneOf(id);
 
+  /** The way in stays up until the song has something in it; a lesson brings its own steps. */
+  function paintStart(): void {
+    $('startCard').hidden = !songIsEmpty(app.doc) || !!tutorial.lesson;
+    btn('startSing').textContent = app.stream ? '◉ Hold here and hum' : '◉ Hum or sing a line';
+    $('startLead').textContent = capture.holding ? 'Listening. Let go when you are done.' : app.stream
+      ? 'The mic is on. Hold the button, hum a few notes after the count-in, and let go.'
+      : 'Hum a line and Earworm turns it into notes, or listen to a finished one first.';
+  }
+
   function paintTour(): void {
+    paintStart();
     document.querySelectorAll('[data-tour].tour-on').forEach((e) => e.classList.remove('tour-on'));
     const step = tutorial.step;
     const box = $('tour');
@@ -556,6 +566,7 @@ async function main(): Promise<void> {
     btn('redo').disabled = !app.store.history.canRedo;
     paintAudioChip();
     $('intoLayer').textContent = layer()?.name ?? '—';
+    paintStart();
     btn('stop').disabled = !app.host;
     num('projNameInput').value = doc.name;
   }
@@ -857,12 +868,14 @@ async function main(): Promise<void> {
       const id = newId('h');
       if (app.run(() => app.store.dispatch('addHit', { section: sec.id, layer: l.id, hit: { id, t, dur: 200, slot: 0, strength: 0.8, shape: SHAPE } }))) {
         app.ui.select(l.id, [id]);
+        if (!app.host) $('capStatus').textContent = 'Hit added. Press Play, or Space, to hear it.';
         acted('hit');
       }
     } else {
       const id = newId('n');
       if (app.run(() => app.store.dispatch('addNote', { section: sec.id, layer: l.id, note: { id, t, dur: step, cents: 4800, hard: 0.35 } }))) {
         app.ui.select(l.id, [id]);
+        if (!app.host) $('capStatus').textContent = 'Note added. Press Play, or Space, to hear it.';
         acted('note');
       }
     }
@@ -926,6 +939,11 @@ async function main(): Promise<void> {
     const i = Math.max(0, app.doc.sections.findIndex((s) => s.id === app.ui.sectionId));
     host.seek(i, 0);
     host.play();
+    if (songIsEmpty(app.doc)) {
+      $('capStatus').textContent = app.doc.metro?.on
+        ? 'The song is empty, so only the click plays. Hum a line or open a demo to hear more.'
+        : 'Nothing to hear yet: the song is empty. Hum a line or open a demo.';
+    }
     acted('play');
   }
   btn('play').addEventListener('click', () => { void playFromTop(); });
@@ -1747,6 +1765,15 @@ async function main(): Promise<void> {
     });
   }
   holdButton(btn('capture'), captureDown, () => { void capture.end(); });
+  // The start card's first button is the same hold: one press for the mic, then hold and hum.
+  holdButton(btn('startSing'), captureDown, () => { void capture.end(); });
+  btn('startDemo').addEventListener('click', async () => {
+    await openDemo('melody');
+    await playFromTop();
+    $('capStatus').textContent = 'This is the Melody demo. Space stops and starts it. Try another Preset while it plays.';
+    setNext('Start your own song', () => { app.host?.stop(); void session.create('Untitled'); });
+  });
+  btn('startLesson').addEventListener('click', () => { void startLesson(LESSONS[0]); });
   btn('record').addEventListener('click', toggleRecord);
   num('importTake').addEventListener('change', async () => {
     const input = num('importTake');
@@ -1960,6 +1987,11 @@ async function main(): Promise<void> {
     app.ui.changed();
   }
 
+  async function startLesson(lesson: Lesson): Promise<void> {
+    if (lesson.demo) await openDemo(lesson.demo);
+    tutorial.start(lesson);
+    paintTour();
+  }
   const lessonList = $('lessonList');
   for (const lesson of LESSONS) {
     const b = document.createElement('button');
@@ -1968,11 +2000,7 @@ async function main(): Promise<void> {
     b.title = lesson.blurb;
     b.addEventListener('click', () => {
       $<HTMLDialogElement>('helpDialog').close();
-      void (async () => {
-        if (lesson.demo) await openDemo(lesson.demo);
-        tutorial.start(lesson);
-        paintTour();
-      })();
+      void startLesson(lesson);
     });
     lessonList.append(b);
   }
@@ -2154,6 +2182,7 @@ async function main(): Promise<void> {
   placeBubbles();
   await session.init();
   if (session.historyReset) $('capStatus').textContent = UPGRADED;
+  else if (!songIsEmpty(app.doc)) $('capStatus').textContent = 'Press Play, or Space, to hear the song.';
   app.refreshAll();
   showPanel('pattern');
   requestAnimationFrame(tick);

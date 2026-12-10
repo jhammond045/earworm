@@ -21,6 +21,11 @@ export function uploadsToSong(uploads: Upload[]): SongBlobs {
   return song;
 }
 
+/** True while nothing in the song would sound: no note, no hit and no take in any section. */
+export function songIsEmpty(doc: Project): boolean {
+  return doc.sections.every((sec) => Object.values(sec.clips).every((c) => !c.take && (c.kind === 'beat' ? c.hits.length === 0 : c.notes.length === 0)));
+}
+
 /** One pass of the song, in seconds, before the renderer's tail. */
 export function songSeconds(doc: Project): number {
   let s = 0;

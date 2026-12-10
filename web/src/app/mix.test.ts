@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { LOAD_CURVE, LOAD_LAYER, LOAD_PATCH, LOAD_SAMPLE, LOAD_STATES, LOAD_TRACK } from '../m1/protocol';
 import { newProject } from '../project/commands';
-import { songSeconds, uploadsToSong } from './mix';
+import { Store } from '../project/store';
+import { PPQ } from '../project/types';
+import { songIsEmpty, songSeconds, uploadsToSong } from './mix';
 
 describe('uploadsToSong', () => {
   it('groups a compiler upload by kind and rejects a song with no track', () => {
@@ -33,5 +35,14 @@ describe('songSeconds', () => {
     doc.sections[0].bpm = 120;
     doc.sections[0].repeats = 2;
     expect(songSeconds(doc)).toBeCloseTo(8);
+  });
+});
+
+describe('songIsEmpty', () => {
+  it('is true for a new project and false once a note is written', () => {
+    const store = new Store(newProject('s'));
+    expect(songIsEmpty(store.doc)).toBe(true);
+    store.dispatch('addNote', { section: store.doc.sections[0].id, layer: store.doc.layers[0].id, note: { id: 'n', t: 0, dur: PPQ, cents: 6000, hard: 0.3 } });
+    expect(songIsEmpty(store.doc)).toBe(false);
   });
 });

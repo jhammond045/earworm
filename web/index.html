@@ -120,6 +120,16 @@
     </aside>
     <main class="panel" id="panel-pattern" role="tabpanel" aria-labelledby="tab-pattern" tabindex="-1">
       <h2>Track</h2>
+      <section id="startCard" class="start" aria-labelledby="startTitle" hidden>
+        <h3 id="startTitle">This song is empty. Start here.</h3>
+        <p id="startLead">Hum a line and Earworm turns it into notes, or listen to a finished one first.</p>
+        <div class="actions">
+          <button type="button" id="startSing" class="primary">◉ Hum or sing a line</button>
+          <button type="button" id="startDemo">▶ Hear a demo song</button>
+          <button type="button" id="startLesson">Take the tour</button>
+        </div>
+        <p class="hint">Use headphones when you sing. To write notes by hand, double-click a row of the grid below.</p>
+      </section>
       <div class="gridwrap" data-tour="pattern">
         <table class="pattern" id="pattern" role="grid" aria-label="Pattern. Arrows move, Enter adds, Delete removes."></table>
       </div>
@@ -330,7 +340,7 @@
     </section>
   </div>
   <footer class="statusline">
-    <span id="capStatus" class="msg" role="status">Press Play, or Space, to hear the song. Turn the mic on to sing into it.</span>
+    <span id="capStatus" class="msg" role="status"></span>
     <button type="button" id="nextStep" class="next" hidden></button>
     <span class="right">
       <span id="engineStatus"></span>
