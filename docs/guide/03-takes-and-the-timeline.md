@@ -48,7 +48,7 @@ The grid is one Tab stop. Inside it:
 
 ![The timeline: a sung take drawn as a ribbon over its notes, with the Melody lane selected](images/timeline-laptop.webp)
 
-Under the grid, the timeline draws each layer as a lane:
+Under the grid (beside it on a wide screen), the timeline draws each layer as a lane:
 
 - **Bars** are notes. A **ribbon** behind them is a take's pitch and loudness (ribbons appear once Earworm has finished tuning the take).
 - **Blocks** on a beat lane are hits, on rows named kick, snare, hat and open. Each slot has its own color and shape (a wide block, a tall block, a small square, a hollow square), so you can tell them apart without color.

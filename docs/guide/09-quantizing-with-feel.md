@@ -14,7 +14,7 @@ Any of these turns Feel on for the selected layer's clip in this section:
 - **Quantize** on the timeline toolbar. It uses the **Snap** grid, or a quarter beat when Snap is off, at 100% strength.
 - The **On** box in the Feel row.
 
-The Feel row sits under the timeline toolbar. Folded, its summary reads like **on · 1/4 beat · 100% · smooth**.
+The Feel row sits under the timeline, once the song has a note or a take in it. Folded, its summary reads like **on · 1/4 beat · 100% · smooth**.
 
 ![Feel on a beat take: on, 1/4 beat, straight, 100%, Hits, and four kit slot strengths](images/quantize-laptop.webp)
 
