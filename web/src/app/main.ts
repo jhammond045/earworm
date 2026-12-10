@@ -216,9 +216,14 @@ async function main(): Promise<void> {
   function showPanel(name: string): void {
     const place = wideScreen.matches && name !== 'perform' ? 'pattern' : name;
     document.body.dataset.place = place;
-    for (const id of PLACES) $(`tab-${id}`).setAttribute('aria-selected', String(id === place));
+    for (const id of PLACES) {
+      const tab = $(`tab-${id}`);
+      const on = id === place;
+      tab.setAttribute('aria-selected', String(on));
+      tab.tabIndex = on ? 0 : -1;
+    }
     synth.performShown = place === 'perform';
-    perform.active = place === 'perform';
+    perform.setActive(place === 'perform');
     if (place === 'perform') perform.render();
     timeline.invalidate();
   }
@@ -253,13 +258,19 @@ async function main(): Promise<void> {
 
   function renderLayers(): void {
     const list = $('layerList');
+    const keepFocus = document.activeElement instanceof HTMLElement && list.contains(document.activeElement);
     list.replaceChildren();
+    let selectedEl: HTMLButtonElement | null = null;
     app.doc.layers.forEach((l, i) => {
+      const isSelected = l.id === app.ui.layerId;
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'layer' + (l.id === app.ui.layerId ? ' on' : '');
+      b.className = 'layer' + (isSelected ? ' on' : '');
       b.setAttribute('role', 'option');
-      b.setAttribute('aria-selected', String(l.id === app.ui.layerId));
+      b.setAttribute('aria-selected', String(isSelected));
+      b.tabIndex = isSelected ? 0 : -1;
+      b.dataset.layerIdx = String(i);
+      if (isSelected) selectedEl = b;
       const sw = document.createElement('span');
       sw.className = 'sw';
       sw.dataset.kind = l.kind;
@@ -290,7 +301,23 @@ async function main(): Promise<void> {
       });
       list.append(b);
     });
+    if (keepFocus && selectedEl) (selectedEl as HTMLButtonElement).focus();
   }
+  $('layerList').addEventListener('keydown', (e) => {
+    const n = app.doc.layers.length;
+    if (!n) return;
+    const cur = Math.max(0, app.doc.layers.findIndex((l) => l.id === app.ui.layerId));
+    let next = -1;
+    if (e.key === 'ArrowDown') next = (cur + 1) % n;
+    else if (e.key === 'ArrowUp') next = (cur + n - 1) % n;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = n - 1;
+    if (next < 0) return;
+    e.preventDefault();
+    cursor.col = next;
+    app.ui.layerId = app.doc.layers[next].id;
+    app.ui.changed();
+  });
 
   let patternSec: ReturnType<typeof section> | null = null;
   let patternLayers: Project['layers'] | null = null;
@@ -926,10 +953,20 @@ async function main(): Promise<void> {
       if (e.shiftKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
         const sec = section();
         const l = app.doc.layers[cursor.col];
-        const ids = app.ui.selection.ids;
-        if (sec && l && l.kind !== 'beat' && ids.length) {
+        const cellId = sec && l ? cellView(sec, l, cursor.row).eventId : null;
+        const selIds = app.ui.selection.layerId === l?.id && app.ui.selection.ids.length ? app.ui.selection.ids : cellId ? [cellId] : [];
+        if (sec && l && selIds.length) {
           e.preventDefault();
-          app.run(() => app.store.dispatch('moveNotes', { section: sec.id, layer: l.id, ids, dt: 0, dcents: e.key === 'ArrowUp' ? 100 : -100 }));
+          if (l.kind === 'beat') {
+            const clip = sec.clips[l.id];
+            const hit = clip?.kind === 'beat' ? clip.hits.find((h) => h.id === selIds[0]) : undefined;
+            if (hit) {
+              const slot = Math.max(0, Math.min(3, hit.slot + (e.key === 'ArrowUp' ? -1 : 1)));
+              app.run(() => app.store.dispatch('setHitSlot', { section: sec.id, layer: l.id, ids: selIds, slot }));
+            }
+          } else {
+            app.run(() => app.store.dispatch('moveNotes', { section: sec.id, layer: l.id, ids: selIds, dt: 0, dcents: e.key === 'ArrowUp' ? 100 : -100 }));
+          }
         }
         return;
       }
@@ -947,7 +984,8 @@ async function main(): Promise<void> {
     if (e.key >= '1' && e.key <= '4') {
       const sec = section();
       const l = app.doc.layers[cursor.col];
-      const ids = app.ui.selection.layerId === l?.id ? app.ui.selection.ids : [];
+      const cellId = sec && l ? cellView(sec, l, cursor.row).eventId : null;
+      const ids = app.ui.selection.layerId === l?.id && app.ui.selection.ids.length ? app.ui.selection.ids : cellId ? [cellId] : [];
       if (sec && l?.kind === 'beat' && ids.length) {
         app.run(() => app.store.dispatch('setHitSlot', { section: sec.id, layer: l.id, ids, slot: Number(e.key) - 1 }));
       }
@@ -1789,7 +1827,15 @@ async function main(): Promise<void> {
     if (target) app.run(() => app.store.dispatch('setLane', { section: sec.id, layer: l.id, target, points: null }));
   });
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { app.host?.stop(); return; }
+    if (e.key === 'Escape') {
+      // Let native Esc close an open dialog or help popover without stopping playback.
+      if (document.querySelector('dialog[open]') || document.querySelector(':popover-open')) return;
+      if (perform.cancelLearn()) return;
+      const playing = app.readMeters()?.[M_PLAYING] === 1;
+      if (playing || capture.holding) app.host?.stop();
+      else if (!$('error').hidden) app.clearError();
+      return;
+    }
     if (e.altKey && !e.metaKey && !e.ctrlKey && ['Digit1', 'Digit2', 'Digit3'].includes(e.code)) {
       e.preventDefault();
       const place = e.code === 'Digit1' ? 'pattern' : e.code === 'Digit2' ? 'sound' : 'perform';
@@ -1821,7 +1867,8 @@ async function main(): Promise<void> {
     }
     if (e.code === 'KeyR') {
       e.preventDefault();
-      if (e.repeat || !app.host) return;
+      if (e.repeat) return;
+      if (!app.host) { $('capStatus').textContent = 'Press Start first to record.'; return; }
       capture.toggleRecord();
       acted('capture');
       return;
@@ -1830,16 +1877,18 @@ async function main(): Promise<void> {
     const onControl = e.target instanceof Element && !!e.target.closest('button:not(.cell), summary, a, input[type="checkbox"], input[type="radio"]');
     if (e.key !== ' ' || e.repeat || onControl) return;
     e.preventDefault();
-    if (app.host) {
-      const playing = app.readMeters()?.[M_PLAYING] === 1;
-      if (playing) app.host.stop();
-      else {
-        const i = Math.max(0, app.doc.sections.findIndex((s) => s.id === app.ui.sectionId));
-        void app.host.ctx.resume();
-        app.host.seek(i, 0);
-        app.host.play();
-        acted('play');
-      }
+    if (!app.host) {
+      $('capStatus').textContent = 'Press Start first to hear the song.';
+      return;
+    }
+    const playing = app.readMeters()?.[M_PLAYING] === 1;
+    if (playing) app.host.stop();
+    else {
+      const i = Math.max(0, app.doc.sections.findIndex((s) => s.id === app.ui.sectionId));
+      void app.host.ctx.resume();
+      app.host.seek(i, 0);
+      app.host.play();
+      acted('play');
     }
   });
   window.addEventListener('keyup', (e) => {
@@ -1893,6 +1942,9 @@ async function main(): Promise<void> {
   btn('renameBtn').addEventListener('click', () => {
     const name = num('projNameInput').value.trim();
     if (name) app.run(() => app.store.dispatch('renameProject', { name }));
+  });
+  num('projNameInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); btn('renameBtn').click(); }
   });
   btn('deleteBtn').addEventListener('click', async () => {
     const id = app.doc.id;
@@ -2027,6 +2079,38 @@ async function main(): Promise<void> {
   for (const id of PLACES) {
     btn(`tab-${id}`).addEventListener('click', () => showPanel(id));
   }
+  document.querySelector('.places')?.addEventListener('keydown', (e) => {
+    const ke = e as KeyboardEvent;
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(ke.key)) return;
+    const tabs = PLACES.map((id) => btn(`tab-${id}`)).filter((b) => getComputedStyle(b).display !== 'none');
+    const cur = tabs.indexOf(document.activeElement as HTMLButtonElement);
+    if (cur < 0 || tabs.length < 2) return;
+    ke.preventDefault();
+    const next = ke.key === 'Home' ? 0 : ke.key === 'End' ? tabs.length - 1
+      : (cur + (ke.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length;
+    const id = tabs[next].id.replace('tab-', '');
+    showPanel(id);
+    tabs[next].focus();
+  });
+  // Skip links on narrow screens must activate the target panel before focusing it.
+  document.querySelectorAll<HTMLAnchorElement>('a.skip').forEach((link) => {
+    link.addEventListener('click', (e) => {
+      const targetId = link.getAttribute('href')?.slice(1);
+      if (!targetId) return;
+      if (targetId === 'panel-sound') showPanel('sound');
+      else if (targetId === 'panel-pattern') showPanel('pattern');
+      const target = document.getElementById(targetId);
+      if (target) { e.preventDefault(); target.focus(); target.scrollIntoView({ block: 'nearest' }); }
+    });
+  });
+  // Clicking outside a modal dialog (on its backdrop) closes it cleanly.
+  document.querySelectorAll<HTMLDialogElement>('dialog').forEach((dlg) => {
+    dlg.addEventListener('click', (e) => {
+      if (e.target !== dlg || !dlg.matches(':modal')) return;
+      const r = dlg.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dlg.close();
+    });
+  });
   btn('setupBtn').addEventListener('click', () => $<HTMLDialogElement>('setupDialog').showModal());
   btn('keysBtn').addEventListener('click', () => $<HTMLDialogElement>('keysDialog').showModal());
   btn('nextStep').addEventListener('click', () => { const act = nextAction; setNext('', null); act?.(); });

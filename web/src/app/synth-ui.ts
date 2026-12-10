@@ -124,7 +124,19 @@ export class SynthPanel {
     private acted: (k: Advance) => void,
     private els: { patch: HTMLElement; mod: HTMLElement; pick: HTMLSelectElement; pickBox: HTMLElement; views: HTMLButtonElement[]; simple: HTMLElement },
   ) {
-    els.views.forEach((b) => b.addEventListener('click', () => this.setView(b.dataset.view as SoundView)));
+    els.views.forEach((b, idx) => {
+      b.tabIndex = b.getAttribute('aria-selected') === 'true' ? 0 : -1;
+      b.addEventListener('click', () => this.setView(b.dataset.view as SoundView));
+      b.addEventListener('keydown', (e) => {
+        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+        e.preventDefault();
+        const n = els.views.length;
+        const next = e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : (idx + (e.key === 'ArrowRight' ? 1 : n - 1)) % n;
+        const target = els.views[next];
+        this.setView(target.dataset.view as SoundView);
+        target.focus();
+      });
+    });
     els.pick.addEventListener('change', () => {
       this.picked = els.pick.value;
       els.patch.classList.toggle('picking', this.picked !== '');
@@ -135,7 +147,11 @@ export class SynthPanel {
 
   setView(v: SoundView): void {
     this.view = v;
-    this.els.views.forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === v)));
+    this.els.views.forEach((b) => {
+      const on = b.dataset.view === v;
+      b.setAttribute('aria-selected', String(on));
+      b.tabIndex = on ? 0 : -1;
+    });
     this.els.simple.hidden = v !== 'simple';
     this.els.patch.hidden = v !== 'patch';
     this.els.mod.hidden = v !== 'mod';
