@@ -203,6 +203,29 @@ input[type="number"], input[type="text"], select {
 input[type="number"] { font-family: var(--font); font-size: var(--fs-1); width: 5em; }
 input[type="file"] { width: 14em; max-width: 100%; min-width: 0; }
 input[type="checkbox"], input[type="radio"] { width: 24px; height: 24px; margin: 0; accent-color: var(--accent); flex: none; }
+/* Checkboxes drawn like the other controls: a well with a control border, and a tick when on. */
+input[type="checkbox"] {
+  appearance: none; display: inline-grid; place-content: center; cursor: pointer;
+  background: var(--well); border: 1px solid var(--line-strong); border-radius: var(--r-1);
+  transition: background-color var(--move), border-color var(--move);
+}
+input[type="checkbox"]::before {
+  content: ""; width: 11px; height: 6px; margin-top: -3px;
+  border: solid var(--hot); border-width: 0 0 2.5px 2.5px; transform: rotate(-45deg); visibility: hidden;
+}
+input[type="checkbox"]:checked { background: var(--amber-dim); border-color: var(--accent); }
+input[type="checkbox"]:checked::before { visibility: visible; }
+input[type="checkbox"]:hover:not(:disabled) { border-color: var(--accent); }
+input[type="checkbox"]:disabled { opacity: 0.45; cursor: default; border-color: var(--line); }
+/* The cost meter: amber when within budget, hatched past it, so over-budget is a pattern, not a hue. */
+meter { appearance: none; height: 10px; background: var(--track); border: 1px solid var(--line-strong); border-radius: var(--r-1); }
+meter::-webkit-meter-bar { background: var(--track); border: 0; border-radius: 0; height: 100%; }
+meter::-webkit-meter-optimum-value { background: var(--accent); }
+meter::-webkit-meter-suboptimum-value { background: repeating-linear-gradient(135deg, var(--accent) 0 4px, transparent 4px 7px); }
+meter::-webkit-meter-even-less-good-value { background: repeating-linear-gradient(135deg, var(--danger) 0 3px, transparent 3px 6px); }
+meter:-moz-meter-optimum::-moz-meter-bar { background: var(--accent); }
+meter:-moz-meter-sub-optimum::-moz-meter-bar { background: repeating-linear-gradient(135deg, var(--accent) 0 4px, transparent 4px 7px); }
+meter:-moz-meter-sub-sub-optimum::-moz-meter-bar { background: repeating-linear-gradient(135deg, var(--danger) 0 3px, transparent 3px 6px); }
 input[type="range"] { accent-color: var(--accent); height: 28px; width: 120px; min-width: 0; }
 label { display: inline-flex; align-items: center; gap: 6px; }
 label.check { min-height: var(--ctl); padding-right: 4px; cursor: pointer; }
