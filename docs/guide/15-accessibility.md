@@ -15,7 +15,7 @@ Earworm is built from ordinary buttons, boxes, sliders and a grid, so it works w
 ## Screen readers
 
 - Every control has a name that says what it does ("Tempo in beats per minute", "Section length in beats", "Import an audio file as a take").
-- The status line, the project name and the section stepper are live regions: a screen reader hears "Placed 10 notes" or a new section name as it changes.
+- The status line is a live region: a screen reader hears "Placed 10 notes on Melody." as it changes.
 - On the timeline, a live region says what is picked, for example "Beat: kick at 1.1".
 - Help is behind the **?** buttons, as native popovers: Tab to a **?**, press Enter to open, Esc to close.
 
@@ -23,7 +23,7 @@ Earworm is built from ordinary buttons, boxes, sliders and a grid, so it works w
 
 - **Kit slots** each have a color (orange, sky blue, purple, yellow, from a palette chosen to stay distinct for color-blind eyes), a shape (kick a wide block, snare a tall one, hat a small square, open a hollow square), an outline, and their names beside their rows.
 - **Morph markers** carry notches that count their state's number.
-- **Toggles** (Loop, Metro, Mute, Listen, Arm, MIDI learn) show a ring that fills when on, and their label changes ("Loop on").
+- **Toggles** (Loop, Click, Mute, Listen, Arm, MIDI learn) show a ring that fills when on, and their label changes ("Loop on").
 - **Pan** reads L, C or R. **Mute** says mute in the layer list. A meter lock says **M1**.
 - The playing row in the grid has a triangle as well as a wash.
 

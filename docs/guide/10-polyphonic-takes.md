@@ -22,7 +22,7 @@ Hold **◉ Capture** (or **C**) and play, as for a voice. Some differences:
 
 - **The layer is silent while you play.** There is no live chord sound yet. You hear the song and your instrument.
 - A Poly take can run up to **5 minutes**.
-- When you let go the status line says **Reading the notes of 10.6 s…**; a few seconds later, **Placed 21 notes (Poly, guitar, up to 6 at once; read in 0.4 s)**.
+- When you let go the status line says **Reading the notes of 10.6 s…**; a few seconds later, **Placed 21 notes (Poly, guitar, up to 6 at once).**.
 
 Each note keeps a curve of its own: how its pitch bent, how loud it was and how it faded, so a bent guitar string bends on the synth too.
 
@@ -33,7 +33,7 @@ When more notes ring than **At once** allows, a new note takes the free voice ne
 - A clean, close signal works best: a guitar into an audio interface, or the mic close to the soundhole or the piano's strings.
 - Play in time with the click; [Feel](09-quantizing-with-feel.md) can tighten it afterwards.
 - Pick a sound with a slow release, such as **Glass** or **Choir pad**, so the chords ring.
-- **Import take** reads a file's chords too on a Poly layer. The status line says, for example, **Imported chords.wav: 10.6 s, 31 notes (Poly, guitar, up to 6 at once).** On a Poly layer Import adds no input, so you hear the synth play the notes rather than the file.
+- **Import audio** reads a file's chords too on a Poly layer. The status line says, for example, **Imported chords.wav: 10.6 s, 31 notes (Poly, guitar, up to 6 at once).** On a Poly layer Import adds no input, so you hear the synth play the notes rather than the file.
 
 ![Poly on a phone: Takes, Instrument and At once in the Layers tab](images/tut-poly-phone.webp)
 

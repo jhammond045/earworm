@@ -8,17 +8,17 @@ You need an audio file of a short sung or hummed phrase (a WAV or MP3 from your 
 
 ## 1. Get a loose take
 
-1. **File → New → Close**, then **Start** (or **Start with mic**). Select **1 Melody**.
+1. **File → New**. Select **1 Melody**.
 2. Either:
-   - press **Import take** and choose your file. The status line says something like **Imported hum.wav: 6.0 s, 10 notes, 10 anchors. The layer plays it as audio (an input element at mix 1).**; or
-   - hold **C** and sing a phrase, a little lazily, against the click (**Metro** on). The status line says **Placed … notes**.
+   - press **Import audio** and choose your file. The status line says something like **Imported hum.wav: 6.0 s, 10 notes. The layer plays the file’s own sound.**; or
+   - hold **C** and sing a phrase, a little lazily, against the click (**Click** on). The status line says **Placed … notes**.
 3. Press **Space** and listen. Some notes are early, some late.
 
 An imported file comes with an **input** at full mix, so you hear the recording itself. A captured take plays on the synth; to hear your voice stretch too, add an input as in [tutorial 5](05-synth-to-voice.md).
 
 ## 2. Quantize
 
-Press **Quantize it →** in the status line (or **Quantize** on the timeline toolbar). The Feel row opens:
+Press **Quantize it →** (or **Quantize** on the timeline toolbar). The Feel row opens:
 
 **Feel on · 1/4 beat · 100% · smooth**, and under it **Anchors: 10 from the take (2 soft). The raw input is stretched with the anchors.**
 

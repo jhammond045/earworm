@@ -8,9 +8,9 @@ You need headphones and a mic.
 
 ## 1. Set up
 
-1. **File → New → Close**, then **Start with mic**.
+1. **File → New**, then press **Mic** and allow the microphone.
 2. Select **2 Beat** in the Layers panel. The place bar reads **Into Beat**, and the Sound panel shows the **Drums: kick, snare, hats** preset.
-3. Press **Metro** to hear the click. At 100 BPM an 8-beat section is two bars of 4.
+3. Press **Click** to hear the click. At 100 BPM an 8-beat section is two bars of 4.
 
 ## 2. Teach Earworm your sounds (optional, recommended)
 
@@ -28,7 +28,7 @@ What you teach lasts until you close the page.
 2. Beatbox two bars: for example "b ts k ts b b k ts".
 3. Let go.
 
-The status line reads **Placed 28 hits. Round trip 30 ms.** (your count will differ). In the timeline, the Beat lane shows the hits on the **kick**, **snare**, **hat** and **open** rows, each slot with its own color and shape. The grid shows **kick**, **snar**, **hat** in the Beat column.
+The status line reads **Placed 28 hits on Beat.** (your count will differ). In the timeline, the Beat lane shows the hits on the **kick**, **snare**, **hat** and **open** rows, each slot with its own color and shape. The grid shows **kick**, **snar**, **hat** in the Beat column.
 
 ## 4. Fix wrong drums
 
@@ -41,7 +41,7 @@ To remove a stray hit, select it and press **Delete**. To add one, double-click 
 
 ## 5. Tighten it
 
-1. Press **Quantize it →** in the status line. The **Feel** row opens and reads **on · 1/4 beat · 100% · hits**.
+1. Press **Quantize it →**. The **Feel** row opens and reads **on · 1/4 beat · 100% · hits**.
 2. Press **Space** to play. The hits now sit on the 16ths.
 3. For a human feel, set **Strength** to about **70%**, or keep the kick and snare tight and loosen only the hats: in **Kit slots %**, set the third box to **50**.
 4. For swing, set **Groove** to **Swing** and **Swing** to about **60%**.

@@ -68,7 +68,7 @@ export const LESSONS: Lesson[] = [
       { id: 'grid', title: 'Read the pattern', target: 'pattern', advance: 'next', action: 'Next',
         body: 'Each column is a layer. Each row is a 16th note of the section. A letter is a note, a short word is a drum. The row that is playing is highlighted. Arrow keys move the cursor.' },
       { id: 'layers', title: 'Layers and sections', target: 'layers', advance: 'next', action: 'Next',
-        body: 'The layer list is the instrument bank. Pick one to edit its sound. A circle is a melody, a square is a beat, a diamond is a texture, and a muted layer says mute. The stepper at the top changes which section the pattern shows.' },
+        body: 'The layer list is the instrument bank. Pick one to edit its sound. A circle is a melody, a square is a beat, a diamond is a texture, and a muted layer says mute. The section menu at the top changes which section the pattern shows.' },
       { id: 'section', title: 'Shape the section', target: 'section-edit', advance: 'next', action: 'Next',
         body: 'Name the section, set how many beats it lasts, and how many times it repeats. Copy makes the next section from this one. Remove drops one. The last section stays.' },
     ],

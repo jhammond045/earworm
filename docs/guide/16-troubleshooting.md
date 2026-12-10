@@ -4,22 +4,26 @@
 
 ## No sound
 
-- Press **Start** first. Browsers do not let a page make sound until you press something on it.
+- Press **▶ Play**, or any key of Perform. Browsers do not let a page make sound until you press something on it; the first press that needs the sound opens it, and the footer then says **Sound on**.
 - Check the layer is not muted (the layer list says **mute**) and its **Level** is not at the bottom.
-- The click (**Metro**) is live only; it is never in an export.
-- On a phone, the audio can stop when the screen locks or you switch apps. Reload and press Start.
+- The click (**Click**) is live only; it is never in an export.
+- On a phone, the audio can stop when the screen locks or you switch apps. Reload and press Play.
 
 ## The microphone
 
-**The browser did not ask, or I said no.** A red line at the top says **No microphone: …**. Allow the mic for this site in the browser: in Chrome, click the icon left of the address, set Microphone to Allow, and reload. Then **Start with mic**, or **Start** and **Enable mic**.
+**The browser did not ask, or I said no.** A red line at the top says **The microphone is not available …**. Allow the mic for this site in the browser: in Chrome, click the icon left of the address, set Microphone to Allow, and reload. Then press **Mic** in the transport.
 
-**Capture says "Capture needs the mic: press Enable mic."** The audio is on but the mic is not. Press **Enable mic**.
+**Capture says "Mic on. Hold Capture (or hold C) and sing."** The mic was off, and that press turned it on. Hold Capture again and sing.
 
 **The wrong mic.** Earworm uses the browser's default microphone. Change it in the browser's site settings (Chrome: the icon left of the address, or Settings → Privacy and security → Site settings → Microphone) or in the system's sound settings, then reload.
 
 **The take is full of the backing track.** Use headphones. Earworm turns the browser's echo cancellation off so it hears your voice as it is, which also means it hears speakers.
 
-**"Ignored: 0.32 s is under 0.5 s."** Hold Capture a little longer. A take must be at least half a second.
+**"Too short to keep: 0.32 s. Hold for at least 0.5 s."** Hold Capture a little longer. A take must be at least half a second.
+
+**"Count-in cancelled. Keep Capture held down while you sing."** Capture is a hold, not a press: keep it down through the count-in and for as long as you sing.
+
+**"No notes found in that take."** The mic heard sound but nothing it could read as a note. Sing a little louder or closer to the mic.
 
 ## Timing and latency
 
@@ -37,10 +41,10 @@
 
 Earworm is built and tested in **Chrome**. Edge runs the same engine. It needs WebAssembly, an AudioWorklet and, for the lowest latency, a cross-origin isolated page; the public build sets that up by reloading itself once on the first visit.
 
-The engine line at the bottom right says how the audio runs:
+The footer says **Sound on** once the audio is open. Hover over it for how the audio runs:
 
 - **Shared audio, 48000 Hz.** Normal.
-- **Fallback audio, … This page is not cross-origin isolated.** Earworm still works, through a slower path. Reload once; if it stays, the page is being served without the headers it needs (for example from a plain file server).
+- **Fallback audio, … This page is not cross-origin isolated.** (the footer itself reads **Sound on (compatibility mode)**). Earworm still works, through a slower path. Reload once; if it stays, the page is being served without the headers it needs (for example from a plain file server).
 
 Other browsers:
 
@@ -59,7 +63,7 @@ Other browsers:
 
 - The **Cost** meter in Sound → Patch shows how heavy a layer's patch is and how many voices it leaves. A heavy patch plays fewer notes at once; remove modules you do not need.
 - Many layers with stretching audio, grains or reverbs add up. Mute layers you are not working on.
-- If the sound crackles, close other tabs, plug in a laptop on battery, and avoid **Fallback audio** (see above).
+- If the sound crackles, close other tabs, plug in a laptop on battery, and avoid compatibility mode (see above).
 
 ## Things that look wrong
 
@@ -69,7 +73,7 @@ Other browsers:
 
 ## Storage
 
-- **"nearly full"** in the footer: the browser's storage for this site is 80% used. Export zips of songs you want, then **File → Clean up** and **Delete project…** old ones.
+- **"nearly full"** in the footer: the browser's storage for this site is 80% used. Export zips of songs you want, then **File → Clean up** and **Delete this song…** for old ones.
 - **My songs are gone.** Clearing the browser's site data, or using a private window, removes them. Import a zip if you exported one.
 
 ## Still stuck

@@ -7,7 +7,7 @@ You will add a modulation route so that the harder a note starts, the quicker it
 ## 1. Open the Melody demo
 
 1. Press **Learn**. Either start the lesson **Make hardness set the attack**, which opens the demo for you and highlights each control below, or under **Demos** press **Melody**.
-2. Press **Start** (or **Start with mic** if you want to sing in step 5).
+2. If you want to sing in step 5, press **Mic** and allow the microphone.
 3. The song is **Demo: Melody**, eight notes on a choir pad. **1 Melody** is selected.
 
 ## 2. Open the Patch view

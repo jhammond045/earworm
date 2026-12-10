@@ -7,7 +7,7 @@ You will take a groove in 4/4, play it as a waltz-time 3/4 by dropping a beat, t
 ## 1. Open the Beat demo
 
 1. **Learn → Demos → Beat**. The song is **Demo: Beat**: kick, snare and hats in one 4-beat bar at 108 BPM, the click on.
-2. Press **Start**, then **Space**. Listen to the groove: kick on 1 and 3, snare on 2 and 4, eighth-note hats. Stop.
+2. Press **Space**. Listen to the groove: kick on 1 and 3, snare on 2 and 4, eighth-note hats. Stop.
 3. Select **2 Beat** in the Layers panel.
 
 (With your own beat from [tutorial 2](02-beat-from-beatbox.md) it works the same.)
@@ -56,7 +56,7 @@ To get the original back: **Presets → As written**, or clear **Typed**.
 ## Good to know
 
 - Meter 1's **Bar** (4 here) is the same number as **Setup → Beats in a bar**: changing one changes the other.
-- The transport stepper says what plays and keeps the written length beside it, for example **A 3 beats (4 written)**.
+- The section menu in the transport says what plays and keeps the written length beside it, for example **A 3 beats (4 written)**.
 - A note held across a dropped beat can ring on without its attack. If that sounds odd, drop a different beat.
 
 You have reached the end of the tutorials. The [guide](../README.md) has a chapter for every part of the app.

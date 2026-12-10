@@ -53,6 +53,6 @@ How to run the app locally is in the [README](../../README.md#run-locally).
 
 ## This guide
 
-The screenshots in [images](images) were taken from the running app in headless Chrome at 1440 × 900 (scaled to 1200 wide) and 390 × 844, plus 844 × 390 and 1024 × 768 for the phone-on-its-side and tablet views, and saved as WebP. The tutorials were walked in the same browser: capture, Record, Import take, Feel, Poly and the meter row, with a stand-in microphone that played recorded audio into the page, because headless Chrome on the build machine cannot open a real one.
+The screenshots in [images](images) were taken from the running app in headless Chrome at 1440 × 900 (scaled to 1200 wide) and 390 × 844, plus 844 × 390 and 1024 × 768 for the phone-on-its-side and tablet views, and saved as WebP. The tutorials were walked in the same browser: capture, Record, Import audio, Feel, Poly and the meter row, with a stand-in microphone that played recorded audio into the page, because headless Chrome on the build machine cannot open a real one.
 
 The in-app lessons are data in `web/src/app/tutorials.ts`. Tutorial 3 follows the lesson "Make hardness set the attack" step for step; keep the two in step when either changes.

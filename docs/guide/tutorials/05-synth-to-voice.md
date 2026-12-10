@@ -8,7 +8,7 @@ You need headphones and a mic.
 
 ## 1. Capture a sung line
 
-1. **File → New → Close**, **Start with mic**, select **1 Melody**.
+1. **File → New**, press **Mic** and allow the microphone, select **1 Melody**.
 2. Hold **C**, sing a phrase across the 8 beats, let go. The status line says **Placed … notes**.
 3. Press **Space**. You hear the synth (**Choir pad**) playing what you sang. Your voice itself is not in the mix yet. Stop.
 

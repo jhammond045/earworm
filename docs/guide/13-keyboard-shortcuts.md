@@ -13,7 +13,7 @@ Press **?** (or the **?** button at the right of the transport) for this list in
 | **Space** | Play from the start of the section, or stop. On a focused button, checkbox or tab, Space presses that control instead. |
 | **C** (hold) | Capture into the selected layer. The mic must be on. |
 | **R** | Start recording a pass; press again to stop. |
-| **Esc** | Stop. Also closes a dialog or a help bubble. |
+| **Esc** | Stop the song. With a dialog or a help bubble open, closes that instead. |
 | **Ctrl Z** / **⌘ Z** | Undo. |
 | **Shift Ctrl Z** / **Shift ⌘ Z**, or **Ctrl Y** | Redo. |
 | **Alt 1**, **Alt 2**, **Alt 3** | Track, Sound, Perform. |

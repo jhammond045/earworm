@@ -4,7 +4,7 @@
 
 ## Saving happens by itself
 
-Earworm saves the song in this browser as you edit, together with its undo history. The footer says **Saved** (or **Saving** while it writes) and how much of the browser's storage the songs use, for example **21.5 / 10759 MB**. When you open Earworm again it reopens the last song.
+Earworm saves the song in this browser as you edit, together with its undo history. The footer says **Saved** (or **Saving** while it writes); hover over it for how much of the browser's storage the songs use. File says the same at its top. When you open Earworm again it reopens the last song.
 
 Everything stays in this browser on this computer. Another browser, another computer, or a private window will not see it. To move a song, or keep a copy that survives clearing the browser's data, export a zip.
 
@@ -14,25 +14,25 @@ Press **File** in the transport.
 
 ![The File dialog: name, Share, Projects and Tidy](images/file-laptop.webp)
 
-**Name** and **Rename**: the song's name, also shown in the transport.
+**Name** and **Rename**: the song's name, also shown in the transport. Pressing the name in the transport opens File with the name selected; type a new one and press Enter.
 
 **Share**
 
-- **Export mix (WAV)** renders the whole song, every section and repeat, to a stereo WAV file, faster than real time. The click is never in it. The engine line at the bottom right says how fast it went, for example **Mix saved. 47.3× realtime, peak 0.38.** The file is named after the song.
+- **Export mix (WAV)** renders the whole song, every section and repeat, to a stereo WAV file, faster than real time. The click is never in it. The status line counts the seconds as it renders, then says **Mix saved to your downloads as My_song.wav.** The file is named after the song.
 - **Export zip** downloads one zip with the song and all the audio it uses: takes, imported files, sounds. Keep it as a backup or send it to someone.
 - **Import zip** opens such a zip, including one made by an older version of Earworm.
 
-**Projects**
+**Songs in this browser**
 
-- **Open** lists the songs kept in this browser.
-- **New** starts an empty song with a Melody and a Beat layer.
+- **Open** lists the songs kept in this browser. The one on screen is marked **open now**; the others show when they were last changed.
+- **New** starts an empty song with a Melody and a Beat layer and closes the dialog.
 - **Save** writes the song now (it is saved as you go anyway).
 - **Save as** keeps a copy under the name above.
 
 **Tidy**
 
 - **Clean up** removes takes and sounds that nothing in the song or in the undo history still uses, to free storage. Undo puts a cleaned-up take back in the song, but its audio is gone for good.
-- **Delete project…** removes the song from this browser.
+- **Delete this song…** removes the song from this browser.
 
 ## Demos
 

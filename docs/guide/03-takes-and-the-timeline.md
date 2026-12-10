@@ -14,11 +14,11 @@ A muted layer says **mute** in the list. A layer locked to a meter says **M1** (
 
 ## Sections
 
-A song is a row of sections. The stepper in the transport (**−  A 8 beats  +**) picks the one on screen. The **Section** box under the layers edits it:
+A song is a row of sections. The section menu in the transport (**‹  A 8 beats  ›**) picks the one on screen: open it for the list, with **+ Add a section** at the end, or step with ‹ and ›. The **Section** box under the layers edits it:
 
 | Field | What it does |
 | --- | --- |
-| **Name** | The section's name, shown in the stepper. |
+| **Name** | The section's name, shown in the section menu. |
 | **Time** | **Grid** counts beats at the tempo. **Free** counts seconds, with no beat grid. |
 | **Beats** / **Seconds** | How long the section is. |
 | **Repeats** | How many times it plays before the next one. |

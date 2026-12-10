@@ -6,14 +6,14 @@ Earworm works on a phone or tablet in the browser, with a layout made for a narr
 
 ## On a phone
 
-![Earworm on a phone, before Start](images/start-phone.webp)
+![Earworm on a phone](images/start-phone.webp)
 
-The whole page scrolls. At the top are File, the section, the tempo, Loop, Metro, Undo and Redo; they scroll away as you work, and come back when you scroll up.
+The whole page scrolls. At the top are File, the section, the tempo, Loop, Click, Undo and Redo; they scroll away as you work, and come back when you scroll up.
 
 The **dock** stays at the bottom:
 
 - the status line;
-- **▶ Play**, **■ Stop**, **◉ Capture**, **● Record** and **Import**;
+- **▶ Play** (it reads **■ Stop** while the song plays), **◉ Capture (hold)**, **● Record** and **Import**;
 - the places: **Layers**, **Track**, **Sound** and **Perform**, one at a time.
 
 Hold **Capture** with your thumb while you sing. The pitch ribbon and the voice meters appear above the track only while Capture or Record runs, to leave room for the track the rest of the time.
@@ -46,7 +46,7 @@ A tablet in landscape gets the laptop layout: Track (layers, track, sound side b
 
 - Phones and tablets have no MIDI in Safari, and often none at all. The on-screen keys, the XY pad and the wheel stand-ins in Perform still play.
 - There is no computer keyboard, so Capture and Record are the dock buttons, and Undo is in the header (scroll up).
-- Mobile browsers may stop the audio when the screen locks or you switch apps. Press Start again when you come back.
+- Mobile browsers may stop the audio when the screen locks or you switch apps. Press Play again when you come back.
 - Measure the mic timing (**Setup → Measure**) with the headphones you will use; a Bluetooth headset adds a lot of delay.
 
 Next: [Accessibility](15-accessibility.md).

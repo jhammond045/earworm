@@ -10,7 +10,7 @@ It also moves the audio: a take's real voice or beatbox is stretched so it lands
 
 Any of these turns Feel on for the selected layer's clip in this section:
 
-- **Quantize it →** in the status line, offered right after a take lands.
+- **Quantize it →**, offered right after a take lands (at the top of the track, or in the status line on a phone).
 - **Quantize** on the timeline toolbar. It uses the **Snap** grid, or a quarter beat when Snap is off, at 100% strength.
 - The **On** box in the Feel row.
 
@@ -42,11 +42,11 @@ When the song plays, each anchor is pulled toward the nearest grid position by S
 
 ## Stretching audio
 
-The audio moves too, whenever the layer plays its take's audio: after **Import take**, or once you have added an **input** effect ([chapter 8](08-mixing-vocal-and-synth.md)). The stretch keeps the pitch and keeps each attack intact, so a sung consonant or a snare's crack is not smeared.
+The audio moves too, whenever the layer plays its take's audio: after **Import audio**, or once you have added an **input** effect ([chapter 8](08-mixing-vocal-and-synth.md)). The stretch keeps the pitch and keeps each attack intact, so a sung consonant or a snare's crack is not smeared.
 
 ## Bringing in audio files
 
-**Import take**, beside Record, puts an audio file on the selected layer from the start of the section, as a take. Earworm reads it as it reads a capture: notes or hits, anchors, and a curve of the sound. It also adds an **input** at full mix, so you hear the file (not on a layer set to Poly, where the file's chords become notes). The status line says what came in, for example **Imported hum.wav: 6.0 s, 10 notes, 10 anchors. The layer plays it as audio (an input element at mix 1).** Then **Quantize it →** to tighten it.
+**Import audio**, beside Record, puts an audio file on the selected layer from the start of the section, as a take. Earworm reads it as it reads a capture: notes or hits, anchors, and a curve of the sound. It also adds an **input** at full mix, so you hear the file (not on a layer set to Poly, where the file's chords become notes). The status line says what came in, for example **Imported hum.wav: 6.0 s, 10 notes, 10 anchors. The layer plays it as audio (an input element at mix 1).** Then **Quantize it →** to tighten it.
 
 ![The Feel row on a phone](images/quantize-phone.webp)
 
