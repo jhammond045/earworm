@@ -808,6 +808,12 @@ table.keys th[scope="rowgroup"] { padding-top: var(--s-4); color: var(--dim); fo
   #panel-pattern > .gridwrap { grid-column: 1; grid-row: 1 / span 2; align-self: start; max-height: calc(100dvh - 230px); }
   #panel-pattern > .tl-wrap { grid-column: 2; grid-row: 1; margin-top: 0; }
   #panel-pattern > .lanes { grid-column: 2; grid-row: 2; }
+  /* Perform: the XY pad stands beside the keys, two rows tall, with Macros and Expression under the
+     keys, so the whole play surface fits a laptop screen. */
+  .performview { grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(300px, 380px); grid-auto-flow: row dense; }
+  .performview > fieldset:has(.perfkeys) { grid-column: 1 / 3; }
+  .performview > [data-part="macros"] { grid-column: 1; }
+  .performview > [data-part="xy-pad"] { grid-column: 3; grid-row: span 2; }
 }
 @media (min-width: 1600px) {
   .wide-only { display: inline; }
