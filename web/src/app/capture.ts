@@ -259,8 +259,8 @@ export class AppCapture implements RecordHooks {
     const quiet = long && !heardVoice(host.readFrames(a.f0, n));
     const takeOk = long && !quiet;
     if (!takeOk && (!a.pass || a.pass.empty)) {
-      this.status(!a.mic ? 'Nothing was played.' : quiet ? 'Ignored: the mic heard nothing above the capture threshold.'
-        : `Ignored: ${(n / FRAME_RATE).toFixed(2)} s is under ${MIN_TAKE_SEC} s.`);
+      this.status(!a.mic ? 'Nothing was played.' : quiet ? 'Nothing kept: the mic heard no sound. Check the mic and sing closer to it.'
+        : `Too short to keep: ${(n / FRAME_RATE).toFixed(2)} s. Hold for at least ${MIN_TAKE_SEC} s.`);
       return;
     }
     this.busy = true;
@@ -296,7 +296,7 @@ export class AppCapture implements RecordHooks {
       const { audio, frames } = await liveTierOver(await loadKlontBytes(), x, host.sampleRate);
       const n = frames.length / FRAME_STRIDE;
       if (n < MIN_TAKE_SEC * FRAME_RATE) throw new Error(`${file.name} is under ${MIN_TAKE_SEC} s.`);
-      this.status(poly ? `Reading the notes of ${(n / FRAME_RATE).toFixed(1)} s…` : `Second pass on ${(n / FRAME_RATE).toFixed(1)} s…`);
+      this.status(poly ? `Reading the notes of ${(n / FRAME_RATE).toFixed(1)} s…` : `Reading ${(n / FRAME_RATE).toFixed(1)} s of the file…`);
       const pass = await importPass(app.analysis, layer, audio, frames, host.sampleRate, this.taught ?? undefined);
       const sp = 'second' in pass ? pass.second : null;
       const pp = 'poly' in pass ? pass.poly : null;
@@ -331,8 +331,8 @@ export class AppCapture implements RecordHooks {
       app.clearError();
       const what = 'poly' in pass
         ? `${pass.poly.notes.length} notes (Poly, ${pass.opts.instrument}, up to ${pass.opts.channels} at once)`
-        : `${layer.kind === 'beat' ? `${sp!.hits.length} hits` : `${sp!.notes.length} notes`}, ${sp!.anchors.length / 3} anchors`;
-      this.status(`Imported ${file.name}: ${(n / FRAME_RATE).toFixed(1)} s, ${what}.${needsInput ? ' The layer plays it as audio (an input element at mix 1).' : ''}`);
+        : layer.kind === 'beat' ? `${sp!.hits.length} hits` : `${sp!.notes.length} notes`;
+      this.status(`Imported ${file.name}: ${(n / FRAME_RATE).toFixed(1)} s, ${what}.${needsInput ? ' The layer plays the file’s own sound.' : ''}`);
     } finally {
       this.busy = false;
     }
@@ -346,7 +346,7 @@ export class AppCapture implements RecordHooks {
     if (!layer) throw new Error('The layer was removed while recording.');
     if (n === 0 || a.listening) { await this.placePass(a, n, quiet); return; }
     if (a.poly && isPoly(layer)) { await this.placePoly(a, n); return; }
-    this.status(`Second pass on ${(n / FRAME_RATE).toFixed(1)} s…`);
+    this.status(`Reading ${(n / FRAME_RATE).toFixed(1)} s of the take…`);
     const mic = host.readMic(a.f0 * host.frameLen(), n * host.frameLen());
     const frames = host.readFrames(a.f0, n);
     const sp = await app.analysis!.secondPass(mic.slice(), host.sampleRate, frames.slice(), {
@@ -381,7 +381,7 @@ export class AppCapture implements RecordHooks {
     app.ui.select(a.layerId, []);
     app.clearError();
     const what = layer.kind === 'beat' ? `${sp.hits.length} hits` : `${sp.notes.length} notes`;
-    this.status(`Placed ${what}${a.pass ? `, and ${this.passWhat(a.pass)}` : ''}. Round trip ${rt.toFixed(0)} ms.`);
+    this.status(`Placed ${what}${a.pass ? `, and ${this.passWhat(a.pass)}` : ''}.`);
   }
 
   /** A poly take (docs/poly.md P3): the note model reads the take in the analysis worker; its
@@ -418,7 +418,7 @@ export class AppCapture implements RecordHooks {
     });
     app.ui.select(a.layerId, []);
     app.clearError();
-    this.status(`Placed ${pp.notes.length} notes (Poly, ${opts.instrument}, up to ${opts.channels} at once; read in ${(pp.ms / 1000).toFixed(1)} s)${a.pass ? `, and ${this.passWhat(a.pass)}` : ''}. Round trip ${rt.toFixed(0)} ms.`);
+    this.status(`Placed ${pp.notes.length} notes (Poly, ${opts.instrument}, up to ${opts.channels} at once)${a.pass ? `, and ${this.passWhat(a.pass)}` : ''}.`);
   }
 
   /** The pass's clip edits, building on the take's clip when there is one. */

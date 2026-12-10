@@ -38,7 +38,7 @@
       </span>
       <span class="cluster modes">
         <button type="button" id="loop" class="toggle" data-tour="loop" aria-pressed="true" title="After the last section, start again at the first.">Loop</button>
-        <span data-tour="metro"><button type="button" id="metro" class="toggle" aria-pressed="false" title="Click on the beat. Heard live only. Its level, bar and sound are in Setup.">Metro</button></span>
+        <span data-tour="metro"><button type="button" id="metro" class="toggle" aria-pressed="false" title="A click on every beat. Heard live only, never in a take or an export. Its level, bar and sound are in Setup.">Click</button></span>
       </span>
       <span class="cluster" data-tour="undo">
         <button type="button" id="undo" aria-label="Undo" aria-keyshortcuts="Control+Z Meta+Z" title="Undo (Ctrl or ⌘ Z)"><span class="glyph" aria-hidden="true">↶</span><span class="wide-only"> Undo</span></button>
@@ -49,7 +49,7 @@
         <span id="audioState" class="chip" role="status" hidden></span>
       </span>
       <span class="cluster aux">
-        <button type="button" id="setupBtn" title="Round trip, metronome, bands, theme">Setup</button>
+        <button type="button" id="setupBtn" title="Mic timing, the click, the theme">Setup</button>
         <span data-tour="help"><button type="button" id="helpBtn" title="Lessons and demos">Learn</button></span>
         <button type="button" id="keysBtn" aria-label="Keyboard shortcuts" aria-keyshortcuts="Shift+?" title="Keyboard shortcuts (?)">?</button>
       </span>
@@ -62,7 +62,7 @@
         <button type="button" role="tab" id="tab-perform" aria-selected="false" aria-controls="panel-perform" aria-keyshortcuts="Alt+3">Perform</button>
       </nav>
       <span class="cluster takes" role="group" aria-label="Put a take on the selected layer">
-        <span class="into">Into <strong id="intoLayer">—</strong></span>
+        <span class="into">Into layer <strong id="intoLayer">—</strong></span>
         <button type="button" id="capture" data-tour="capture" aria-keyshortcuts="C" title="Hold (or hold C) to record into the selected layer. A stopped song gets a one-bar count-in. The first press turns the mic on.">◉ Capture</button>
         <button type="button" id="record" class="toggle" aria-pressed="false" aria-keyshortcuts="R" title="Press (or R) to record a pass, again to stop: the mic into the selected layer, and the notes, knob moves and scene taps you play, as one undo step.">● Record</button>
         <label class="file-button" title="Put an audio file on the selected layer as a take, from the start of the section, so Feel can quantize and stretch it.">Import<span class="long">&nbsp;take</span> <input type="file" id="importTake" accept="audio/*" aria-label="Import an audio file as a take"></label>
@@ -392,12 +392,20 @@
     <div class="fields one">
       <div class="field" data-tour="align"><label for="roundTrip">Align</label><span class="with-action"><span class="unit"><input id="roundTrip" type="number" min="0" max="400" step="1" value="30" aria-label="Round trip in milliseconds, used to place a take on the beat"><span>ms</span></span><button type="button" id="measure" data-tour="measure" title="Play five chirps and time how long they take to come back.">Measure</button></span></div>
     </div>
-    <h3>Metronome</h3>
+    <h3>Click</h3>
     <div class="fields one">
-      <label class="field">Level <span class="range"><input id="metroLevel" type="range" min="0" max="100" value="70" aria-label="Metronome level"></span></label>
+      <label class="field">Level <span class="range"><input id="metroLevel" type="range" min="0" max="100" value="70" aria-label="Click level"></span></label>
       <label class="field">Beats in a bar <input id="metroBar" type="number" min="1" max="32" step="1" value="4" aria-label="Beats in a bar"></label>
       <div class="field"><span>Sound</span><span class="actions"><button type="button" id="metroVoice" title="Plain tick, or a hit from the beat layer">Tick</button></span></div>
     </div>
+    <h3>Theme</h3>
+    <div class="seg radios" role="radiogroup" aria-label="Theme">
+      <label><input type="radio" name="theme" value="system" checked> System</label>
+      <label><input type="radio" name="theme" value="light"> Light</label>
+      <label><input type="radio" name="theme" value="dark"> Dark</label>
+    </div>
+    <details class="advanced">
+    <summary>For testing</summary>
     <h3>Vowel bands <button type="button" class="help" popovertarget="h-bands" aria-label="About vowel bands">?</button></h3>
     <div id="h-bands" class="bubble" popover>16 is the song engine's vowel bank and the width a take is stored at. 24 is the Live page's front end; choosing it here does not widen the song engine.</div>
     <div class="fields one">
@@ -408,14 +416,9 @@
         </select>
       </label>
     </div>
-    <h3>Theme</h3>
-    <div class="seg radios" role="radiogroup" aria-label="Theme">
-      <label><input type="radio" name="theme" value="system" checked> System</label>
-      <label><input type="radio" name="theme" value="light"> Light</label>
-      <label><input type="radio" name="theme" value="dark"> Dark</label>
-    </div>
     <h3>Test pages</h3>
     <div class="actions"><button type="button" id="testsBtn">Milestone and gate pages</button></div>
+    </details>
     <form method="dialog"><button type="submit">Close</button></form>
   </dialog>
 
@@ -424,7 +427,7 @@
     <table class="keys">
       <tbody>
         <tr><th scope="row"><kbd>Space</kbd></th><td>Play or stop</td></tr>
-        <tr><th scope="row"><kbd>C</kbd> (hold)</th><td>Capture into the selected layer (the mic must be on)</td></tr>
+        <tr><th scope="row"><kbd>C</kbd> (hold)</th><td>Capture into the selected layer (the first press turns the mic on)</td></tr>
         <tr><th scope="row"><kbd>R</kbd></th><td>Record a pass; again to stop</td></tr>
         <tr><th scope="row"><kbd>Esc</kbd></th><td>Stop</td></tr>
         <tr><th scope="row"><kbd>Ctrl</kbd>/<kbd>⌘</kbd> <kbd>Z</kbd></th><td>Undo (add <kbd>Shift</kbd> to redo)</td></tr>

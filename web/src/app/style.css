@@ -627,6 +627,8 @@ dialog {
 dialog:not(:modal) { position: fixed; top: 64px; right: 12px; left: auto; margin: 0; z-index: 9; }
 dialog::backdrop { background: rgba(6, 8, 12, 0.6); }
 dialog h2 { font-size: var(--fs-3); margin: 0 0 var(--s-3); }
+dialog details.advanced { margin-top: var(--s-5); }
+dialog details.advanced > summary { cursor: pointer; color: var(--dim); }
 dialog h3 { font-size: var(--fs-0); text-transform: uppercase; letter-spacing: 0.06em; margin: var(--s-5) 0 var(--s-2); color: var(--dim); }
 dialog .row { margin-top: var(--s-2); }
 dialog form { margin-top: var(--s-5); display: flex; justify-content: flex-end; }

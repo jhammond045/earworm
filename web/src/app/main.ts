@@ -190,6 +190,8 @@ async function main(): Promise<void> {
     const dlg = target?.closest('dialog') ?? null;
     if (tourDialog && tourDialog !== dlg) { tourDialog.close(); tourDialog = null; }
     if (dlg instanceof HTMLDialogElement && !dlg.open) { dlg.show(); tourDialog = dlg; }
+    const fold = target?.closest('details');
+    if (fold) fold.open = true;
     const soundish = step.target === 'influence' || step.target === 'states' || step.target === 'state-name' || step.target === 'macros' || step.target === 'gestures' || step.target === 'kit' || step.target === 'teach' || step.target === 'pan' || step.target === 'tune' || step.target === 'source' || step.target === 'hold-note'
       || ['sound-views', 'patch-view', 'mod-view', 'mod-pick', 'env1', 'route-amount', 'matrix', 'shaper', 'features'].includes(step.target);
     if (['env1', 'route-amount', 'matrix', 'shaper', 'features'].includes(step.target)) {
@@ -313,7 +315,7 @@ async function main(): Promise<void> {
     const thead = document.createElement('thead');
     const hr = document.createElement('tr');
     const corner = document.createElement('th');
-    corner.textContent = sec.feel === 'grid' ? 'bt' : 's';
+    corner.textContent = sec.feel === 'grid' ? 'Beat' : 'Sec';
     hr.append(corner);
     for (const l of app.doc.layers) {
       const th = document.createElement('th');
@@ -558,7 +560,7 @@ async function main(): Promise<void> {
     const m = doc.metro ?? defaultMetro();
     btn('metro').setAttribute('aria-pressed', String(m.on));
     btn('metro').classList.toggle('down', m.on);
-    btn('metro').textContent = m.on ? 'Metro on' : 'Metro';
+    btn('metro').textContent = m.on ? 'Click on' : 'Click';
     if (document.activeElement !== num('metroLevel')) num('metroLevel').value = String(Math.round(m.level * 100));
     if (document.activeElement !== num('metroBar')) num('metroBar').value = String(m.bar);
     btn('metroVoice').textContent = m.voice === 'kit' ? 'Kit' : 'Tick';
@@ -719,7 +721,7 @@ async function main(): Promise<void> {
     });
     $('flexNote').textContent = clip ? flexNote(clip, l!, grid) : '';
     const gridName = choices.find((c) => c.value === value)?.label ?? '';
-    $('flexSummary').textContent = !clip ? 'no clip on this layer in this section'
+    $('flexSummary').textContent = !clip ? 'nothing on this layer in this section yet'
       : !grid ? 'a free section has no grid'
       : f?.on ? `on · ${gridName}${f.triplets ? ' triplets' : ''} · ${strength}%${f.feel.kind === 'swing' ? ` · swing ${Math.round(f.feel.amount * 100)}%` : ''} · ${audio.value === 'hits' ? 'hits' : 'smooth'}`
       : 'off: the clip plays as performed';
@@ -849,7 +851,6 @@ async function main(): Promise<void> {
   app.sync.noteCurvesFor = (t) => session.noteCurvesFor(t);
   app.sync.onPass = (r) => {
     if (r.errors.length) app.fail(`Engine: ${r.errors.join('; ')}`);
-    else if (!r.skipped) $('engineStatus').textContent = `Engine in sync. ${r.uploads.length} blobs, ${r.loadMs.toFixed(0)} ms.`;
     timeline.invalidate();
   };
 
@@ -1799,7 +1800,8 @@ async function main(): Promise<void> {
     if (target) app.run(() => app.store.dispatch('setLane', { section: sec.id, layer: l.id, target, points: null }));
   });
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { app.host?.stop(); return; }
+    // Esc stops the song; with a dialog open it only closes the dialog.
+    if (e.key === 'Escape') { if (!document.querySelector('dialog[open]')) app.host?.stop(); return; }
     if (e.altKey && !e.metaKey && !e.ctrlKey && ['Digit1', 'Digit2', 'Digit3'].includes(e.code)) {
       e.preventDefault();
       const place = e.code === 'Digit1' ? 'pattern' : e.code === 'Digit2' ? 'sound' : 'perform';
@@ -1927,16 +1929,17 @@ async function main(): Promise<void> {
       });
       const song = uploadsToSong(uploads);
       const seconds = songSeconds(app.doc);
-      $('engineStatus').textContent = 'Rendering the mix…';
+      $('capStatus').textContent = 'Rendering the mix…';
       // At the rate the takes were captured at, as live playback runs: a take stretches only at
       // its own rate (docs/Q2.md), and the export then matches what is heard.
       const sampleRate = app.host?.sampleRate;
       const job = renderer.render(song, { once: true, settle: true, maxSeconds: Math.min(180, Math.max(2, seconds + 12)), ...(sampleRate ? { sampleRate } : {}) }, (p) => {
-        $('engineStatus').textContent = `Rendering ${p.seconds.toFixed(1)} s…`;
+        $('capStatus').textContent = `Rendering the mix: ${p.seconds.toFixed(1)} s…`;
       });
       const res = await job.promise;
-      download(encodeWav([res.left, res.right], res.sampleRate), `${(app.doc.name || 'earworm').replace(/[^\w.-]+/g, '_')}.wav`);
-      $('engineStatus').textContent = `Mix saved. ${res.realtime.toFixed(1)}× realtime, peak ${res.peak.toFixed(2)}.`;
+      const wavName = `${(app.doc.name || 'earworm').replace(/[^\w.-]+/g, '_')}.wav`;
+      download(encodeWav([res.left, res.right], res.sampleRate), wavName);
+      $('capStatus').textContent = `Mix saved to your downloads as ${wavName}.`;
       acted('wav');
     } catch (e) {
       app.fail(e instanceof Error ? e.message : String(e));
@@ -2064,7 +2067,8 @@ async function main(): Promise<void> {
       await app.sync.request(app.doc);
       pushMetro(app.doc);
       const iso = typeof crossOriginIsolated === 'boolean' && crossOriginIsolated ? '' : ' This page is not cross-origin isolated.';
-      $('engineStatus').textContent = `${host.mode === 'shared' ? 'Shared' : 'Fallback'} audio, ${ctx.sampleRate} Hz.${iso}`;
+      $('engineStatus').textContent = host.mode === 'shared' ? 'Sound on' : 'Sound on (compatibility mode)';
+      $('engineStatus').title = `${host.mode === 'shared' ? 'Shared' : 'Fallback'} audio, ${ctx.sampleRate} Hz.${iso}`;
       app.refreshAll();
       return host;
     } catch (e) {
@@ -2193,8 +2197,10 @@ async function main(): Promise<void> {
     const save = n === 0 ? 'Saved' : `Saving ${n}`;
     const s = storageSnap;
     const full = s.quota > 0 && s.usage / s.quota >= 0.8;
-    const use = s.quota > 0 ? `${(s.usage / 1e6).toFixed(1)} / ${(s.quota / 1e6).toFixed(0)} MB` : '';
-    el.textContent = [save, use, full ? 'nearly full' : ''].filter(Boolean).join(' · ');
+    const use = s.quota > 0 ? `${(s.usage / 1e6).toFixed(1)} of ${(s.quota / 1e6).toFixed(0)} MB used` : '';
+    // The numbers only matter when the browser's space is running out; until then they are a tooltip.
+    el.textContent = [save, full ? `${use}, nearly full` : ''].filter(Boolean).join(' · ');
+    el.title = use ? `Saved in this browser. ${use}.` : 'Saved in this browser.';
     el.classList.toggle('warn', full);
   };
   const readStorage = () => storageEstimate().then((s) => { storageSnap = s; paintStorage(); }).catch(() => paintStorage());
