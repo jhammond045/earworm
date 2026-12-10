@@ -757,7 +757,10 @@ export class PerformPanel {
     pad.setAttribute('aria-label', 'XY pad. Drag, or use the arrow keys.');
     const dot = document.createElement('span');
     dot.className = 'dot';
-    pad.append(dot);
+    const empty = document.createElement('span');
+    empty.className = 'xy-empty';
+    empty.textContent = 'Pick Across or Up above, then drag.';
+    pad.append(dot, empty);
     this.els.xy = pad;
     const targets = () => (app.doc.perform?.xy ?? [null, null]).map((t) => (t && t.layer === l.id ? t : null));
     const move = (x: number, y: number) => {
@@ -869,9 +872,13 @@ export class PerformPanel {
       if (input && document.activeElement !== input) input.value = String(Math.round((st.macros[k] ?? 0.5) * 100));
     }
     const dot = this.els.xy?.querySelector<HTMLElement>('.dot');
+    const empty = this.els.xy?.querySelector<HTMLElement>('.xy-empty');
     if (dot) {
       const [tx, ty] = (doc.perform?.xy ?? [null, null]).map((t) => (t && t.layer === l.id ? t : null));
-      dot.hidden = !tx && !ty;
+      const none = !tx && !ty;
+      dot.hidden = none;
+      if (empty) empty.hidden = !none;
+      this.els.xy?.classList.toggle('is-empty', none);
       dot.style.left = `${(tx ? targetValue(this.app, doc, tx) : 0.5) * 100}%`;
       dot.style.top = `${(1 - (ty ? targetValue(this.app, doc, ty) : 0.5)) * 100}%`;
     }

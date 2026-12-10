@@ -164,7 +164,7 @@ button.primary:not(:disabled) { font-weight: 700; border-color: var(--accent); }
 button.danger { color: var(--danger); border-color: var(--danger); }
 button.danger::before { content: "! "; font-family: var(--font); }
 /* A toggle carries a ring that fills when it is on, so on and off differ in shape as well as color. */
-button[aria-pressed]:not(#play):not(#record):not([role="tab"])::before {
+button[aria-pressed]:not(#play):not(#record):not(#capture):not(#startSing):not([role="tab"])::before {
   content: "";
   display: inline-block;
   width: 0.7em;
@@ -175,8 +175,14 @@ button[aria-pressed]:not(#play):not(#record):not([role="tab"])::before {
   vertical-align: -0.06em;
   box-sizing: border-box;
 }
-button[aria-pressed="true"]:not(#play):not(#record):not([role="tab"])::before { background: currentColor; }
+button[aria-pressed="true"]:not(#play):not(#record):not(#capture):not(#startSing):not([role="tab"])::before { background: currentColor; }
 #record[aria-pressed="true"] { font-weight: 700; }
+#startSing.down, #capture.down {
+  background: var(--amber-dim);
+  border-color: var(--accent);
+  color: var(--hot);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.35), 0 0 0 1px var(--accent);
+}
 
 /* A file input dressed as the buttons beside it; the input stays focusable for the keyboard. */
 .file-button {
@@ -431,9 +437,17 @@ body[data-place="perform"] #panel-perform { display: block; }
 #panel-pattern:has(> #startCard:not([hidden])) #flexBox { display: none; }
 .next-card { display: none; }
 .next-card .next::after { content: " →"; }
+@keyframes next-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
 @media (min-width: 960px) {
   /* The close button is pinned to the corner, so it stays put when the steps wrap under the message. */
-  .next-card:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); position: relative; padding: var(--s-2) calc(var(--ctl) + var(--s-3)) var(--s-2) var(--s-4); min-height: calc(var(--ctl) + 2 * var(--s-2) + 2px); }
+  .next-card:not([hidden]) {
+    display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); position: relative;
+    padding: var(--s-2) calc(var(--ctl) + var(--s-3)) var(--s-2) var(--s-4); min-height: calc(var(--ctl) + 2 * var(--s-2) + 2px);
+    animation: next-in var(--move) both;
+  }
   .next-card .actions { margin: 0; }
   #nextClose { position: absolute; top: var(--s-2); right: var(--s-2); min-width: var(--ctl); }
   body:not([data-place="perform"]) .statusline .nexts { display: none; }
@@ -607,6 +621,11 @@ table.matrix td button { min-height: 24px; }
 .perfkeys > .key:nth-child(12) { grid-column: 19 / span 3; }
 .perfkeys > .key:nth-child(13) { grid-column: 22 / span 3; }
 .xy { position: relative; width: 100%; max-width: 360px; aspect-ratio: 1; background: var(--well); border: 1px solid var(--line-strong); touch-action: none; cursor: crosshair; }
+.xy.is-empty { cursor: default; border-style: dashed; }
+.xy-empty {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  padding: var(--s-4); text-align: center; color: var(--dim); font-size: var(--fs-1); pointer-events: none;
+}
 .xy .dot { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: var(--accent); border: 2px solid var(--text); pointer-events: none; left: 50%; top: 50%; }
 .maplist { margin: 0 0 var(--s-2); padding-left: 1.2em; }
 .maplist li { margin-bottom: 4px; overflow-wrap: anywhere; }
@@ -809,7 +828,12 @@ table.keys th[scope="rowgroup"] { padding-top: var(--s-4); color: var(--dim); fo
   }
   .statusline .msg { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .statusline .right { display: none; }
-  .monitor { grid-template-columns: minmax(0, 1fr); padding: var(--s-2) var(--s-3); }
+  .monitor {
+    position: fixed; left: 0; right: 0; z-index: 6;
+    bottom: calc(var(--places-h) + var(--dock-h) + var(--status-h) + var(--safe-b));
+    grid-template-columns: minmax(0, 1fr); padding: var(--s-2) var(--s-3);
+    border-top: 1px solid var(--line); border-bottom: 0;
+  }
   #klont, .scopes { display: none; }
   body:not(.capturing) .monitor { display: none; }
   .gridwrap { max-height: none; }

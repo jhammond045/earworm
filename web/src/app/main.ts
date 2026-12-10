@@ -187,7 +187,10 @@ async function main(): Promise<void> {
   /** The way in stays up until the song has something in it; a lesson brings its own steps. */
   function paintStart(): void {
     $('startCard').hidden = !songIsEmpty(app.doc) || !!tutorial.lesson;
-    btn('startSing').textContent = app.stream ? '◉ Hold here and hum' : '◉ Hum or sing a line';
+    const sing = btn('startSing');
+    sing.textContent = capture.holding ? '◉ Listening…' : app.stream ? '◉ Hold here and hum' : '◉ Hum or sing a line';
+    sing.classList.toggle('down', capture.holding);
+    sing.setAttribute('aria-pressed', String(capture.holding));
     $('startLead').textContent = capture.holding ? 'Listening. Let go when you are done.' : app.stream
       ? 'The mic is on. Hold the button, hum a few notes after the count-in, and let go.'
       : 'Hum a line and Earworm turns it into notes, or listen to a finished one first.';
@@ -645,6 +648,17 @@ async function main(): Promise<void> {
     }
     num('useSound').checked = !!infl?.useSound;
     num('useSound').disabled = !infl;
+    btn('commit').disabled = !infl;
+    btn('commit').title = infl ? 'Write the current Influence blend into this state' : 'Match a sound from a file, Saved, or Listen first';
+    btn('clearInf').disabled = !infl;
+    btn('clearInf').title = infl ? 'Remove the Influence match from this layer' : 'No Influence match to clear';
+    btn('playSource').disabled = !infl && !sourceNode;
+    btn('playSource').title = infl || sourceNode ? 'Play or stop the matched source audio' : 'Match a sound first to hear the source';
+    const sec = section();
+    const takeId = sec ? sec.clips[l.id]?.take : undefined;
+    const hasTake = !!(takeId && app.doc.takes[takeId]);
+    btn('fillTune').disabled = !hasTake;
+    btn('fillTune').title = hasTake ? "Set root, scale and the reference from this layer's take" : 'Capture or import a take on this layer first';
     $('kitBox').hidden = l.kind !== 'beat';
     $('tuneBox').hidden = l.kind === 'beat';
     if (document.activeElement !== num('layerName')) num('layerName').value = l.name;
@@ -2716,6 +2730,8 @@ async function main(): Promise<void> {
     if (capture.holding !== lastHolding) {
       lastHolding = capture.holding;
       btn('capture').classList.toggle('down', capture.holding);
+      btn('capture').setAttribute('aria-pressed', String(capture.holding));
+      paintStart();
     }
     if (capture.recording !== lastRecording) {
       lastRecording = capture.recording;
