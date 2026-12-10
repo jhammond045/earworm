@@ -72,9 +72,64 @@ function readout(desc: number, norm: number): string {
   return d.unit ? `${n} ${d.unit}` : n;
 }
 
-/** "env1.attack" -> "attack"; "k2.filter1.cutoff" -> "filter1 cutoff". */
+const MODULE_TITLES: Record<string, string> = {
+  partials: 'Partial bank', osc: 'Oscillator', noise: 'Noise', sampler: 'Sampler', click: 'Click',
+  filter: 'Filter', amp: 'Amp', fold: 'Wavefolder', clang: 'Clang', comb: 'Comb',
+  env: 'Envelope', lfo: 'LFO', shaped_noise: 'Shaped noise', grains: 'Grains',
+  crush: 'Bitcrush', tape: 'Tape', cfilter: 'Channel filter', delay: 'Delay', reverb: 'Reverb', input: 'Raw input',
+};
+const PARAM_NAMES: Record<string, string> = {
+  oddeven: 'Odd / even', f1_freq: 'Formant 1 Hz', f1_gain: 'Formant 1 dB', f2_freq: 'Formant 2 Hz', f2_gain: 'Formant 2 dB',
+  pw: 'Pulse width', semi: 'Semitones', fine: 'Fine tune', pm: 'Phase mod', res: 'Resonance', track: 'Key track',
+  pos: 'Position', loop_start: 'Loop start', loop_len: 'Loop length', follow: 'Pitch follow',
+  tone_bands: 'Tone bands', bands: 'Noise bands', bits: 'Bit depth', damp: 'Damping',
+  shift: 'Pitch shift', width: 'Stereo width',
+};
+
+/** Human-readable name for a module, envelope, LFO, or effect id (e.g. "cfilter1" -> "Channel filter 1"). */
+export function moduleLabel(id: string): string {
+  if (id === 'voicing') return 'Voicing swap';
+  const layerLfo = /^layer\.lfo(\d+)$/.exec(id);
+  if (layerLfo) return `Layer LFO ${layerLfo[1]}`;
+  const m = /^([a-z_]+?)(\d+)$/.exec(id);
+  if (m && MODULE_TITLES[m[1]]) return `${MODULE_TITLES[m[1]]} ${m[2]}`;
+  return MODULE_TITLES[id] ?? id.replace(/_/g, ' ');
+}
+
+function paramLabel(param: string, bandIdx?: string): string {
+  if (bandIdx !== undefined) return `Band ${Number(bandIdx) + 1}`;
+  if (PARAM_NAMES[param]) return PARAM_NAMES[param];
+  const s = param.replace(/_/g, ' ');
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/** "env1.attack" -> "Envelope 1 · Attack"; "k2.filter1.cutoff" -> "Filter 1 · Cutoff". */
 export function keyLabel(key: string): string {
-  return key.replace(/^k\d\./, '').replace(/^route\./, 'amount of ').replace(/\./g, ' ').replace(/_/g, ' ');
+  const clean = key.replace(/^k\d\./, '');
+  if (clean === 'width') return 'Stereo width';
+  if (clean.startsWith('route.')) return `Amount of ${clean.slice(6).replace(/_/g, ' ')}`;
+  if (clean.startsWith('layer.lfo')) {
+    const [, id, param] = /^(layer\.lfo\d+)\.(.+)$/.exec(clean) ?? [];
+    if (id && param) return `${moduleLabel(id)} · ${paramLabel(param)}`;
+  }
+  const parts = clean.split('.');
+  if (parts.length === 3 && (parts[1] === 'tone_bands' || parts[1] === 'bands')) {
+    return `${moduleLabel(parts[0])} · ${PARAM_NAMES[parts[1]] ?? parts[1]} ${Number(parts[2]) + 1}`;
+  }
+  if (parts.length >= 2) {
+    return `${moduleLabel(parts[0])} · ${paramLabel(parts.slice(1).join('.'))}`;
+  }
+  return paramLabel(clean);
+}
+
+/** Parameter name alone, for a slider sitting inside its module's card. */
+function knobParamLabel(key: string): string {
+  const clean = key.replace(/^k\d\./, '');
+  if (clean === 'width') return 'Stereo width';
+  const band = /\.(tone_bands|bands)\.(\d+)$/.exec(clean);
+  if (band) return paramLabel(band[1], band[2]);
+  const dot = clean.lastIndexOf('.');
+  return paramLabel(dot >= 0 ? clean.slice(dot + 1) : clean);
 }
 
 const SCOPE_METER = (scope: Scope, i: number) => (scope === 'layer' ? 192 + i : scope * 48 + i);
@@ -87,7 +142,7 @@ export function layerFeature(m: Float32Array, name: string): number {
 }
 
 /** A card of the Patch view; `module`, `mod` and `fx` name what its structure controls edit. */
-interface Card { title: string; keys: string[]; env?: string; module?: string; mod?: string; fx?: string }
+interface Card { title: string; tour?: string; keys: string[]; env?: string; module?: string; mod?: string; fx?: string }
 
 /** What one layer may spend (docs/synth.md "Rules for the graph"), from the classic patches. */
 let budget = 0;
@@ -248,14 +303,14 @@ export class SynthPanel {
     const keysOf = (id: string, type: string) => moduleKeys(id, type).map((x) => pre + x.local).filter((k) => lay.index.has(k));
     const out: Card[] = [];
     vp.modules.forEach((m, i) => {
-      out.push({ title: `${i + 1}. ${m.id}`, keys: keysOf(m.id, m.type), module: m.id });
+      out.push({ title: `${i + 1}. ${moduleLabel(m.id)}`, tour: m.id, keys: keysOf(m.id, m.type), module: m.id });
     });
-    for (const m of vp.mods) out.push({ title: m.id, keys: keysOf(m.id, m.type), env: m.type === 'env' ? m.id : undefined, mod: m.id });
-    out.push({ title: 'voicing swap', keys: [pre + 'voicing.depth'] });
-    for (const s of p.layerSources.filter((x) => x.voice === this.slot)) out.push({ title: `${s.id} (driven by ${s.drive})`, keys: keysOf(s.id, s.type) });
-    for (const fx of p.channel) out.push({ title: `channel: ${fx.id}${fx.bypass ? ' (bypassed)' : ''}`, keys: moduleKeys(fx.id, fx.type).map((x) => x.local), fx: fx.id });
-    out.push({ title: 'channel: width', keys: ['width'] });
-    for (const m of p.lfos) out.push({ title: m.id, keys: moduleKeys(m.id, m.type).map((x) => x.local) });
+    for (const m of vp.mods) out.push({ title: moduleLabel(m.id), tour: m.id, keys: keysOf(m.id, m.type), env: m.type === 'env' ? m.id : undefined, mod: m.id });
+    out.push({ title: 'Voicing swap', tour: 'voicing', keys: [pre + 'voicing.depth'] });
+    for (const s of p.layerSources.filter((x) => x.voice === this.slot)) out.push({ title: `${moduleLabel(s.id)} (driven by ${moduleLabel(s.drive)})`, tour: s.id, keys: keysOf(s.id, s.type) });
+    for (const fx of p.channel) out.push({ title: `Channel: ${moduleLabel(fx.id)}${fx.bypass ? ' (bypassed)' : ''}`, tour: fx.id, keys: moduleKeys(fx.id, fx.type).map((x) => x.local), fx: fx.id });
+    out.push({ title: 'Channel: Stereo width', tour: 'width', keys: ['width'] });
+    for (const m of p.lfos) out.push({ title: moduleLabel(m.id), tour: m.id, keys: moduleKeys(m.id, m.type).map((x) => x.local) });
     return out;
   }
 
@@ -315,7 +370,7 @@ export class SynthPanel {
   private card(l: Layer, c: Card): HTMLElement {
     const f = document.createElement('fieldset');
     f.className = 'card';
-    f.dataset.tour = c.title.replace(/^\d+\. /, '').replace(/ .*$/, '');
+    f.dataset.tour = c.tour ?? c.title.replace(/^\d+\. /, '').replace(/ .*$/, '');
     const lg = document.createElement('legend');
     lg.textContent = c.title;
     f.append(lg);
@@ -325,7 +380,8 @@ export class SynthPanel {
     if (bands.length) {
       const d = document.createElement('details');
       const s = document.createElement('summary');
-      s.textContent = `${keyLabel(bands[0]).replace(/ 0$/, '')} (${bands.length})`;
+      const bandType = /\.(tone_bands|bands)\.\d+$/.exec(bands[0])?.[1] ?? 'bands';
+      s.textContent = `${PARAM_NAMES[bandType] ?? 'Bands'} (${bands.length})`;
       d.append(s, ...bands.map((k) => this.knob(l, k)));
       f.append(d);
     }
@@ -352,7 +408,7 @@ export class SynthPanel {
     row.dataset.key = key;
     const name = document.createElement('span');
     name.className = 'name';
-    name.textContent = keyLabel(key).replace(/^\S+ /, '');
+    name.textContent = knobParamLabel(key);
     name.title = key;
     const track = document.createElement('span');
     track.className = 'track';
@@ -554,7 +610,7 @@ export class SynthPanel {
         g.append(port === 'pm' ? 'phase in:' : 'in:');
         const from = vp.cables.filter((x) => x.to === id && x.port === port).map((x) => x.from);
         for (const o of vp.modules.filter((x) => x.id !== id)) {
-          g.append(check(o.id, from.includes(o.id), (on) => this.edit('setInputs', { slot: this.slot, id, port, from: on ? [...from, o.id] : from.filter((x) => x !== o.id) })));
+          g.append(check(moduleLabel(o.id), from.includes(o.id), (on) => this.edit('setInputs', { slot: this.slot, id, port, from: on ? [...from, o.id] : from.filter((x) => x !== o.id) })));
         }
         return g;
       };

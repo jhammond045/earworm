@@ -2572,7 +2572,7 @@ async function main(): Promise<void> {
 
   // ---- theme: System follows prefers-color-scheme; Light and Dark are kept in this browser.
   const THEME_KEY = 'earworm.theme';
-  const retheme = () => { ribbonColors = themeColors(); timeline.retheme(); synth.render(); };
+  const retheme = () => { ribbonColors = themeColors(); glyph?.retheme(); timeline.retheme(); synth.render(); };
   for (const radio of document.querySelectorAll<HTMLInputElement>('input[name="theme"]')) {
     radio.checked = radio.value === (document.documentElement.dataset.theme ?? 'system');
     radio.addEventListener('change', () => {
