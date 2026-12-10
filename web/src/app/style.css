@@ -638,7 +638,10 @@ dialog a { color: var(--signal); }
 dialog ul { margin: var(--s-2) 0; padding-left: 1.2em; }
 dialog li { margin: 4px 0; }
 #lessonList, #demoList { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--s-2); }
-#lessonList button, #demoList button { text-align: left; min-height: 40px; }
+#lessonList button, #demoList button { text-align: left; min-height: 40px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: 6px 10px; }
+#lessonList .blurb, #demoList .blurb { color: var(--dim); font-size: var(--fs-0); font-weight: 400; }
+dialog#helpDialog { width: min(640px, calc(100vw - 24px)); }
+#helpDialog h3:first-of-type { margin-top: var(--s-3); }
 table.keys { border-collapse: collapse; width: 100%; }
 table.keys th, table.keys td { text-align: left; padding: 4px 6px; vertical-align: top; }
 table.keys th[scope="row"] { white-space: nowrap; font-weight: 400; }

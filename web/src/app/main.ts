@@ -180,9 +180,24 @@ async function main(): Promise<void> {
     document.querySelectorAll('[data-tour].tour-on').forEach((e) => e.classList.remove('tour-on'));
     const step = tutorial.step;
     const box = $('tour');
-    if (!step) { box.hidden = true; tourDialog?.close(); tourDialog = null; return; }
+    if (!step) {
+      box.hidden = true;
+      tourDialog?.close();
+      tourDialog = null;
+      // A lesson that ran to its end leads to the next one, and back to the song it took the place of.
+      const done = tourLesson;
+      tourLesson = null;
+      if (done) {
+        const next = LESSONS[LESSONS.indexOf(done) + 1];
+        $('capStatus').textContent = 'Lesson done.';
+        setNext(...(next ? [[`Next: ${next.title}`, () => { void startLesson(next); }] as Next] : []), ...backStep());
+      }
+      return;
+    }
+    tourLesson = tutorial.lesson;
     box.hidden = false;
-    $('tourTitle').textContent = step.title;
+    const steps = tutorial.lesson?.steps.length ?? 0;
+    $('tourTitle').textContent = `${tutorial.index + 1} of ${steps} · ${step.title}`;
     $('tourBody').textContent = step.body;
     btn('tourNext').textContent = step.advance === 'next' ? step.action : 'Skip';
     const target = document.querySelector(`[data-tour="${step.target}"]`);
@@ -219,6 +234,8 @@ async function main(): Promise<void> {
 
   /** A dialog the tour opened to show a step's control, closed when the tour moves on. */
   let tourDialog: HTMLDialogElement | null = null;
+  /** The lesson the tour box is showing, so its end can be told from a tour that never ran. */
+  let tourLesson: Lesson | null = null;
 
   // ---- places (docs/ui.md "Three places, one transport"). Narrow screens show one panel at a
   // time; from 960 px Track shows the layers, the track and the sound together, and Perform
@@ -866,7 +883,7 @@ async function main(): Promise<void> {
     if (kind === 'swap') {
       // Nothing on screen belongs to the project that was open: its message and its last capture
       // go. The first project of the page keeps the page's opening message.
-      if (opened) $('capStatus').textContent = '';
+      if (opened) { $('capStatus').textContent = ''; setNext(); }
       opened = true;
       if (ribbonCanvas instanceof HTMLCanvasElement) {
         ribbonCanvas.getContext('2d')?.clearRect(0, 0, ribbonCanvas.width, ribbonCanvas.height);
@@ -1823,7 +1840,6 @@ async function main(): Promise<void> {
     await openDemo('melody');
     await playFromTop();
     $('capStatus').textContent = 'This is the Melody demo. Space stops and starts it. Try another Preset while it plays.';
-    setNext(['Start your own song', () => { app.host?.stop(); void session.create('Untitled'); }]);
   });
   btn('startLesson').addEventListener('click', () => { void startLesson(LESSONS[0]); });
   btn('record').addEventListener('click', toggleRecord);
@@ -2036,11 +2052,28 @@ async function main(): Promise<void> {
 
   // ---- learn and demos
 
+  /** The person's own song, while a demo or a lesson's demo has taken its place on screen. */
+  let away: { id: string; name: string; empty: boolean } | null = null;
+  const demoIds = new Set<string>();
+  /** The way back from a demo: to the song that was open, or to a fresh start if that song was empty. */
+  function backStep(): Next[] {
+    const to = away;
+    if (!to || to.id === app.doc.id) return [];
+    return [[to.empty ? 'Start your own song' : `Back to ${to.name || 'Untitled'}`, () => {
+      app.host?.stop();
+      void session.open(to.id).then((ok) => {
+        if (!ok) app.fail('That song is no longer in this browser.');
+        else if (!to.empty) $('capStatus').textContent = `Back in ${to.name || 'Untitled'}.`;
+      });
+    }]];
+  }
   async function openDemo(id: string): Promise<void> {
     const demo = demoById(id);
     if (!demo) return;
+    if (!demoIds.has(app.doc.id)) away = { id: app.doc.id, name: app.doc.name, empty: songIsEmpty(app.doc) };
     const doc = structuredClone(demo.doc);
     doc.id = newId('proj');
+    demoIds.add(doc.id);
     await session.adopt(doc);
     const blobs = new Map<string, Float32Array>();
     for (const [ref, data] of Object.entries(demo.blobs)) blobs.set(ref, data.slice());
@@ -2048,6 +2081,10 @@ async function main(): Promise<void> {
     app.ui.sectionId = doc.sections[0]?.id ?? '';
     app.ui.layerId = doc.layers[0]?.id ?? '';
     app.ui.changed();
+    $('capStatus').textContent = away && !away.empty
+      ? `This is the ${demo.name} demo. Your song “${away.name || 'Untitled'}” is saved and waiting.`
+      : `This is the ${demo.name} demo: ${demo.blurb.charAt(0).toLowerCase()}${demo.blurb.slice(1)} Press Play to hear it.`;
+    setNext(...backStep());
   }
 
   async function startLesson(lesson: Lesson): Promise<void> {
@@ -2055,12 +2092,18 @@ async function main(): Promise<void> {
     tutorial.start(lesson);
     paintTour();
   }
+  /** What a lesson or a demo holds, shown under its name instead of in a tooltip. */
+  const blurbOf = (text: string) => {
+    const s = document.createElement('span');
+    s.className = 'blurb';
+    s.textContent = text;
+    return s;
+  };
   const lessonList = $('lessonList');
   for (const lesson of LESSONS) {
     const b = document.createElement('button');
     b.type = 'button';
-    b.textContent = lesson.title;
-    b.title = lesson.blurb;
+    b.append(`${LESSONS.indexOf(lesson) + 1}. ${lesson.title}`, blurbOf(lesson.blurb));
     b.addEventListener('click', () => {
       $<HTMLDialogElement>('helpDialog').close();
       void startLesson(lesson);
@@ -2071,8 +2114,7 @@ async function main(): Promise<void> {
   for (const demo of DEMOS) {
     const b = document.createElement('button');
     b.type = 'button';
-    b.textContent = demo.name;
-    b.title = demo.blurb;
+    b.append(demo.name, blurbOf(demo.blurb));
     b.addEventListener('click', () => { $<HTMLDialogElement>('helpDialog').close(); void openDemo(demo.id); });
     demoList.append(b);
   }
@@ -2084,12 +2126,19 @@ async function main(): Promise<void> {
     else { tutorial.index += 1; if (tutorial.lesson && tutorial.index >= tutorial.lesson.steps.length) tutorial.stop(); }
     paintTour();
   });
-  btn('tourClose').addEventListener('click', () => { tutorial.stop(); paintTour(); });
+  btn('tourClose').addEventListener('click', () => {
+    tutorial.stop();
+    tourLesson = null;
+    paintTour();
+    $('capStatus').textContent = 'Lesson closed. Learn has the rest.';
+    setNext(...backStep());
+  });
   for (const id of PLACES) {
     btn(`tab-${id}`).addEventListener('click', () => showPanel(id));
   }
   btn('setupBtn').addEventListener('click', () => $<HTMLDialogElement>('setupDialog').showModal());
   btn('keysBtn').addEventListener('click', () => $<HTMLDialogElement>('keysDialog').showModal());
+  btn('learnKeys').addEventListener('click', () => { $<HTMLDialogElement>('helpDialog').close(); $<HTMLDialogElement>('keysDialog').showModal(); });
 
   // ---- theme: System follows prefers-color-scheme; Light and Dark are kept in this browser.
   const THEME_KEY = 'earworm.theme';
