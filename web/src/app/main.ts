@@ -257,15 +257,23 @@ async function main(): Promise<void> {
   type Next = [label: string, act: () => void];
   /** Put the next steps in the status line as buttons; with none, clear them. A press clears them too. */
   function setNext(...steps: Next[]): void {
-    $('nextSteps').replaceChildren(...steps.map(([label, act]) => {
+    const buttons = () => steps.map(([label, act]) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'next';
       b.textContent = label;
       b.addEventListener('click', () => { setNext(); act(); });
       return b;
-    }));
+    });
+    // Twice: in the status line, where a phone's thumb is, and on a wide screen at the top of
+    // the track, where the start card was (the stylesheet shows one of the two).
+    $('nextSteps').replaceChildren(...buttons());
+    $('nextCardSteps').replaceChildren(...buttons());
+    $('nextCard').hidden = steps.length === 0;
+    $('nextMsg').textContent = $('capStatus').textContent;
   }
+  btn('nextClose').addEventListener('click', () => setNext());
+  new MutationObserver(() => { $('nextMsg').textContent = $('capStatus').textContent; }).observe($('capStatus'), { childList: true, characterData: true, subtree: true });
   const NEXT_SOUND: Next = ['Pick its sound', () => {
     showPanel('sound');
     synth.setView('simple');

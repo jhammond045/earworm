@@ -370,6 +370,13 @@ body[data-place="perform"] #panel-perform { display: block; }
 .start h3 { font: 700 var(--fs-2)/1.3 var(--sans); margin: 0 0 2px; }
 .start p { margin: 0; max-width: 68ch; }
 .start .actions button { min-height: 40px; padding: 0 var(--s-4); }
+.next-card { display: none; }
+.next-card .next::after { content: " →"; }
+@media (min-width: 960px) {
+  .next-card:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-4); padding: var(--s-2) var(--s-4); }
+  .next-card .actions { margin: 0; }
+  body:not([data-place="perform"]) .statusline .nexts { display: none; }
+}
 .gridwrap { overflow: auto; max-height: 40vh; border: 1px solid var(--line); background: var(--well); }
 table.pattern { border-collapse: collapse; font-family: var(--font); font-size: 12px; width: max-content; min-width: 100%; }
 .pattern th, .pattern td { border: 1px solid var(--grid-line); padding: 0; }
