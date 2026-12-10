@@ -734,6 +734,8 @@ table.keys th[scope="rowgroup"] { padding-top: var(--s-4); color: var(--dim); fo
   .tl-body { max-height: 70vh; }
   .tl-names { width: 76px; }
   .layer { min-height: 48px; }
+  /* Full width here, so the layer list's labels get the usual column and "Takes ?" stays on one line. */
+  #panel-layers { --label-w: 6.5em; }
   .perfkeys:has(> .key) { height: 160px; }
   .perfkeys .pad { min-height: 110px; flex-basis: 45%; }
   .keyhint, .perfkeys .key .qk, .perfkeys .pad .qk { display: none; }
@@ -747,6 +749,13 @@ table.keys th[scope="rowgroup"] { padding-top: var(--s-4); color: var(--dim); fo
   .places [role="tab"] { min-height: 48px; }
   .cluster.play { bottom: var(--safe-b); left: 40%; width: 24%; height: 48px; padding: 4px; }
   .cluster.takes { bottom: var(--safe-b); width: 36%; height: 48px; padding: 4px; }
+}
+/* A phone: with Enable mic showing, "Mic off" says nothing new, so it goes to screen readers only and
+   Enable mic fits on the Loop and Metro row. Once the mic is on, the chip shows "Mic on" there. */
+@media (max-width: 599px) {
+  #enableMic:not([hidden]) + #audioState:not(.on) {
+    position: absolute; width: 1px; height: 1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
 }
 @media (max-width: 959px) and (min-width: 600px) {
   .cluster.project { flex: 0 1 auto; }
