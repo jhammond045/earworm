@@ -115,7 +115,24 @@ async function main(): Promise<void> {
   const taughtHits: AnalysisHit[][] = [[], [], [], []];
   startLogo($('logo'), () => capture.holding);
   let cursor = { row: 0, col: 0 };
-  let gridHinted = false;
+  const HINTS_KEY = 'earworm.hints';
+  function loadHints(): Set<string> {
+    try {
+      const raw = localStorage.getItem(HINTS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return new Set(parsed.filter((x): x is string => typeof x === 'string'));
+      }
+    } catch { /* storage off */ }
+    return new Set();
+  }
+  const seenHints = loadHints();
+  function markHintSeen(name: string): void {
+    if (seenHints.has(name)) return;
+    seenHints.add(name);
+    try { localStorage.setItem(HINTS_KEY, JSON.stringify([...seenHints])); } catch { /* storage off */ }
+  }
+  let gridHinted = seenHints.has('grid');
   let listening: { layerId: string; clip: MicClip; live: LiveMatch } | null = null;
 
   /** Slider readouts: each paints its slider's value beside it, on input and after every render. */
@@ -233,10 +250,9 @@ async function main(): Promise<void> {
     const mic = btn('micBtn');
     if (mic.getAttribute('aria-busy') !== 'true') {
       const on = !!app.stream;
-      if (mic.getAttribute('aria-pressed') !== String(on)) {
-        mic.setAttribute('aria-pressed', String(on));
-        mic.textContent = on ? 'Mic on' : 'Mic';
-      }
+      const want = on ? 'Mic on' : 'Mic';
+      if (mic.getAttribute('aria-pressed') !== String(on)) mic.setAttribute('aria-pressed', String(on));
+      if (mic.textContent !== want) mic.textContent = want;
     }
   }
 
@@ -489,6 +505,7 @@ async function main(): Promise<void> {
             // Said once: a single press only moves the cursor, which reads as nothing happening.
             if (!view.eventId && !gridHinted) {
               gridHinted = true;
+              markHintSeen('grid');
               $('capStatus').textContent = `Double-click, or press Enter, to write a ${l.kind === 'beat' ? 'hit' : 'note'} here. Delete removes one.`;
             }
             if (view.eventId) app.ui.select(l.id, [view.eventId]);
@@ -669,6 +686,30 @@ async function main(): Promise<void> {
     synth.render();
   }
 
+  function dialogNote(id: 'fileStatus' | 'setupStatus', msg: string, isErr = false): void {
+    const el = $(id);
+    el.setAttribute('role', isErr ? 'alert' : 'status');
+    el.textContent = msg;
+    el.classList.toggle('is-err', isErr && msg !== '');
+  }
+
+  function historyLabel(name: string | null): string {
+    if (!name) return '';
+    return name.includes(' ') ? name : name.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
+  }
+
+  function doUndo(): void {
+    const name = historyLabel(app.store.history.undoName);
+    if (!name) return;
+    if (app.run(() => app.store.undo())) $('capStatus').textContent = `Undid: ${name}.`;
+  }
+
+  function doRedo(): void {
+    const name = historyLabel(app.store.history.redoName);
+    if (!name) return;
+    if (app.run(() => app.store.redo())) $('capStatus').textContent = `Redid: ${name}.`;
+  }
+
   function renderChrome(): void {
     const doc = app.doc;
     const sec = section();
@@ -719,6 +760,12 @@ async function main(): Promise<void> {
     btn('metroVoice').textContent = m.voice === 'kit' ? 'Kit' : 'Tick';
     btn('undo').disabled = !app.store.history.canUndo;
     btn('redo').disabled = !app.store.history.canRedo;
+    const uName = historyLabel(app.store.history.undoName);
+    const rName = historyLabel(app.store.history.redoName);
+    btn('undo').title = uName ? `Undo: ${uName} (Ctrl or ⌘ Z)` : 'Nothing to undo (Ctrl or ⌘ Z)';
+    btn('undo').setAttribute('aria-label', uName ? `Undo ${uName}` : 'Undo');
+    btn('redo').title = rName ? `Redo: ${rName} (Shift Ctrl or ⌘ Z)` : 'Nothing to redo (Shift Ctrl or ⌘ Z)';
+    btn('redo').setAttribute('aria-label', rName ? `Redo ${rName}` : 'Redo');
     paintAudioChip();
     $('intoLayer').textContent = layer()?.name ?? '—';
     // A phone has no room for "Into layer": its Layers and Sound tabs name the selected layer instead.
@@ -1288,8 +1335,8 @@ async function main(): Promise<void> {
     const beat = app.doc.layers.find((l) => l.kind === 'beat' && l.id === app.ui.layerId) ?? app.doc.layers.find((l) => l.kind === 'beat');
     app.run(() => app.store.dispatch('setMetro', { voice, layerId: beat?.id ?? m.layerId, slot: m.slot }));
   });
-  btn('undo').addEventListener('click', () => app.run(() => app.store.undo()));
-  btn('redo').addEventListener('click', () => app.run(() => app.store.redo()));
+  btn('undo').addEventListener('click', doUndo);
+  btn('redo').addEventListener('click', doRedo);
 
   const addLayer = (kind: 'melody' | 'beat' | 'texture') => {
     const at = app.doc.layers.length;
@@ -1557,8 +1604,13 @@ async function main(): Promise<void> {
     }
   }
   $<HTMLInputElement>('kitFile').addEventListener('change', async () => {
-    const file = $<HTMLInputElement>('kitFile').files?.[0];
+    const input = $<HTMLInputElement>('kitFile');
+    const file = input.files?.[0];
     if (!file) return;
+    const wrap = input.closest('.file-button');
+    input.disabled = true;
+    wrap?.setAttribute('aria-busy', 'true');
+    $('kitStatus').textContent = `Reading ${file.name}…`;
     try {
       const ctx = app.ctx ?? new AudioContext();
       const signal = await decodeBytes(ctx, await file.arrayBuffer());
@@ -1566,9 +1618,12 @@ async function main(): Promise<void> {
       if (!app.ctx) void ctx.close();
       await useKitHit(signal, rate, file.name);
     } catch (e) {
+      $('kitStatus').textContent = `Could not use ${file.name}.`;
       app.fail(e instanceof Error ? e.message : String(e));
     } finally {
-      $<HTMLInputElement>('kitFile').value = '';
+      input.value = '';
+      input.disabled = false;
+      wrap?.removeAttribute('aria-busy');
     }
   });
   let kitClip: MicClip | null = null;
@@ -1717,10 +1772,15 @@ async function main(): Promise<void> {
   }
 
   $<HTMLInputElement>('infFile').addEventListener('change', async () => {
-    const file = $<HTMLInputElement>('infFile').files?.[0];
+    const input = $<HTMLInputElement>('infFile');
+    const file = input.files?.[0];
     const l = layer();
     if (!file || !l) return;
+    const wrap = input.closest('.file-button');
+    input.disabled = true;
+    wrap?.setAttribute('aria-busy', 'true');
     try {
+      $('infStatus').textContent = `Decoding ${file.name}…`;
       const ctx = app.ctx ?? new AudioContext();
       const signal = await decodeFile(ctx, file);
       const rate = ctx.sampleRate;
@@ -1729,7 +1789,12 @@ async function main(): Promise<void> {
       const m = await (await app.matcher()).match(signal, rate);
       await commitMatch(l.id, signal, rate, file.name, m);
     } catch (e) {
+      $('infStatus').textContent = `Could not match ${file.name}.`;
       app.fail(e instanceof Error ? e.message : String(e));
+    } finally {
+      input.value = '';
+      input.disabled = false;
+      wrap?.removeAttribute('aria-busy');
     }
   });
 
@@ -1888,32 +1953,56 @@ async function main(): Promise<void> {
   });
 
   btn('measure').addEventListener('click', async () => {
-    const host = needMic('Press Measure again. Use headphones.');
-    if (!host || !app.stream) return;
     const button = btn('measure');
+    if (!app.host || !app.stream) {
+      button.disabled = true;
+      button.setAttribute('aria-busy', 'true');
+      dialogNote('setupStatus', 'Turning the mic on…');
+      const ok = await micOn('Press Measure again. Use headphones.');
+      button.disabled = false;
+      button.removeAttribute('aria-busy');
+      if (ok) dialogNote('setupStatus', 'Mic is on. Put headphones near the mic and press Measure again.');
+      else dialogNote('setupStatus', $('errorText').textContent || 'The microphone is not available. Allow it in your browser, then try again.', true);
+      return;
+    }
+    const host = app.host;
     button.disabled = true;
+    button.textContent = 'Measuring…';
+    button.setAttribute('aria-busy', 'true');
+    dialogNote('setupStatus', 'Playing five chirps… keep headphones near the mic.');
     $('capStatus').textContent = 'Measuring the mic timing: five chirps…';
     try {
       const r = await measureRoundTrip(host.ctx, app.stream);
-      if (r.medianMs == null) { app.fail(r.error ?? 'No chirp came back.'); return; }
+      if (r.medianMs == null) {
+        const msg = r.error ?? 'No chirp came back. Hold headphones closer to the mic and try again.';
+        dialogNote('setupStatus', msg, true);
+        return;
+      }
       const ms = Math.max(0, Math.min(400, Math.round(r.medianMs)));
       capture.roundTripMs = ms;
       num('roundTrip').value = String(ms);
-      $('capStatus').textContent = `Mic timing set to ${ms} ms, from ${r.found} chirps. Takes now land on the beat.`;
+      const okMsg = `Mic timing set to ${ms} ms, from ${r.found} chirps. Takes now land on the beat.`;
+      dialogNote('setupStatus', okMsg);
+      $('capStatus').textContent = okMsg;
       $('deviceNote').hidden = true;
       acted('measure');
     } catch (e) {
-      app.fail(e instanceof Error ? e.message : String(e));
+      const msg = e instanceof Error ? e.message : String(e);
+      dialogNote('setupStatus', msg, true);
     } finally {
+      button.textContent = 'Measure';
       button.disabled = false;
+      button.removeAttribute('aria-busy');
     }
   });
   $<HTMLSelectElement>('bands').addEventListener('change', () => {
     const n = Number($<HTMLSelectElement>('bands').value);
     bands = n === 24 ? 24 : 16;
-    $('capStatus').textContent = bands === 16
+    const msg = bands === 16
       ? '16 bands. That is the song engine’s vowel bank.'
       : 'The song engine’s vowel bank is 16 bands. 24 is the Live page’s front end; takes here stay 16 so the frame stays one width.';
+    dialogNote('setupStatus', msg);
+    $('capStatus').textContent = msg;
     acted('bands');
   });
   navigator.mediaDevices?.addEventListener('devicechange', () => {
@@ -1956,13 +2045,22 @@ async function main(): Promise<void> {
     input.value = '';
     const sec = section();
     const l = layer();
-    if (!file || !sec || !l || !(await wake())) return;
-    capture.importFile(file, l.id, sec.id).catch((e) => {
+    if (!file || !sec || !l) return;
+    const wrap = input.closest('.file-button');
+    input.disabled = true;
+    wrap?.setAttribute('aria-busy', 'true');
+    try {
+      if (!(await wake())) return;
+      await capture.importFile(file, l.id, sec.id);
+    } catch (e) {
       const why = e instanceof Error ? e.message : String(e);
       // The browser's own words for a file it cannot decode say nothing about which file or what to try.
       $('capStatus').textContent = '';
       app.fail(/decod/i.test(why) ? `${file.name} could not be read as audio. Try a WAV, MP3, M4A or OGG file.` : why);
-    });
+    } finally {
+      input.disabled = false;
+      wrap?.removeAttribute('aria-busy');
+    }
   });
   $<HTMLSelectElement>('laneTarget').addEventListener('change', () => {
     const l = layer();
@@ -2003,10 +2101,11 @@ async function main(): Promise<void> {
     const mod = e.metaKey || e.ctrlKey;
     if (mod && e.key.toLowerCase() === 'z') {
       e.preventDefault();
-      app.run(() => e.shiftKey ? app.store.redo() : app.store.undo());
+      if (e.shiftKey) doRedo();
+      else doUndo();
       return;
     }
-    if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); app.run(() => app.store.redo()); return; }
+    if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); doRedo(); return; }
     if (mod || e.altKey || typingIn(e.target) || document.querySelector('dialog:modal')) return;
     // One meaning per key (docs/UI1.md, question 1): Space plays and stops, hold C captures, R records a pass.
     if (e.code === 'KeyC') {
@@ -2065,6 +2164,7 @@ async function main(): Promise<void> {
 
   /** Open File, saying first where the song is kept. */
   async function openFile(): Promise<void> {
+    dialogNote('fileStatus', '');
     await refreshOpenList();
     $('fileSaved').textContent = storageNote || (db.pending ? 'Saving the song in this browser…' : 'The song is saved in this browser as you work. Nothing is uploaded.');
     $<HTMLDialogElement>('fileDialog').showModal();
@@ -2075,62 +2175,175 @@ async function main(): Promise<void> {
   num('projNameInput').addEventListener('keydown', (e) => {
     if (e.key !== 'Enter') return;
     e.preventDefault();
+    const name = num('projNameInput').value.trim();
+    if (!name) { dialogNote('fileStatus', 'Enter a song name first.', true); return; }
     btn('renameBtn').click();
-    $<HTMLDialogElement>('fileDialog').close();
+    closeFile();
   });
   const closeFile = () => $<HTMLDialogElement>('fileDialog').close();
-  btn('newBtn').addEventListener('click', () => {
-    closeFile();
+  btn('newBtn').addEventListener('click', async () => {
     // A second empty Untitled would only be one more thing to tell apart in the Open list.
-    if (songIsEmpty(app.doc) && !app.store.history.canUndo) { app.clearError(); $('capStatus').textContent = 'This song is new and empty already.'; return; }
-    void session.create('Untitled');
+    if (songIsEmpty(app.doc) && !app.store.history.canUndo) {
+      closeFile();
+      app.clearError();
+      $('capStatus').textContent = 'This song is new and empty already.';
+      return;
+    }
+    const b = btn('newBtn');
+    b.disabled = true;
+    b.setAttribute('aria-busy', 'true');
+    try {
+      await session.create('Untitled');
+      closeFile();
+      $('capStatus').textContent = 'Created a new song.';
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      dialogNote('fileStatus', msg, true);
+      app.fail(msg);
+    } finally {
+      b.disabled = false;
+      b.removeAttribute('aria-busy');
+    }
   });
-  btn('saveBtn').addEventListener('click', async () => { await db.flush(); $('capStatus').textContent = 'Saved.'; acted('save'); });
+  btn('saveBtn').addEventListener('click', async () => {
+    const b = btn('saveBtn');
+    b.disabled = true;
+    b.setAttribute('aria-busy', 'true');
+    try {
+      await db.flush();
+      dialogNote('fileStatus', 'Saved.');
+      $('capStatus').textContent = 'Saved.';
+      acted('save');
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      dialogNote('fileStatus', msg, true);
+      app.fail(msg);
+    } finally {
+      b.disabled = false;
+      b.removeAttribute('aria-busy');
+    }
+  });
   btn('saveAsBtn').addEventListener('click', async () => {
-    const name = num('projNameInput').value.trim() || `${app.doc.name} copy`;
-    const blobs = await copyBlobs();
-    const copy = structuredClone(app.doc);
-    copy.id = newId('proj');
-    copy.name = name;
-    await session.adopt(copy);
-    await writeBlobs(blobs, copy);
-    $('capStatus').textContent = `Saved as ${name}.`;
+    const b = btn('saveAsBtn');
+    b.disabled = true;
+    b.textContent = 'Saving…';
+    b.setAttribute('aria-busy', 'true');
+    try {
+      const name = num('projNameInput').value.trim() || `${app.doc.name} copy`;
+      const blobs = await copyBlobs();
+      const copy = structuredClone(app.doc);
+      copy.id = newId('proj');
+      copy.name = name;
+      await session.adopt(copy);
+      await writeBlobs(blobs, copy);
+      await refreshOpenList();
+      const msg = `Saved as ${name}.`;
+      dialogNote('fileStatus', msg);
+      $('capStatus').textContent = msg;
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      dialogNote('fileStatus', msg, true);
+      app.fail(msg);
+    } finally {
+      b.textContent = 'Save as';
+      b.disabled = false;
+      b.removeAttribute('aria-busy');
+    }
   });
   btn('renameBtn').addEventListener('click', () => {
     const name = num('projNameInput').value.trim();
-    if (name && app.run(() => app.store.dispatch('renameProject', { name }))) $('capStatus').textContent = `Renamed to ${name}.`;
-  });
-  num('projNameInput').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') { e.preventDefault(); btn('renameBtn').click(); }
+    if (!name) { dialogNote('fileStatus', 'Enter a song name first.', true); return; }
+    if (app.run(() => app.store.dispatch('renameProject', { name }))) {
+      void db.flush().then(refreshOpenList);
+      const msg = `Renamed to ${name}.`;
+      dialogNote('fileStatus', msg);
+      $('capStatus').textContent = msg;
+    }
   });
   btn('deleteBtn').addEventListener('click', async () => {
     const id = app.doc.id;
-    if (!confirm(`Delete “${app.doc.name}”? This removes it from this browser.`)) return;
-    await session.remove(id);
-    await session.init();
+    const oldName = app.doc.name || 'Untitled';
+    if (!confirm(`Delete “${oldName}”? This removes it from this browser.`)) return;
+    const b = btn('deleteBtn');
+    b.disabled = true;
+    b.setAttribute('aria-busy', 'true');
+    try {
+      await session.remove(id);
+      await session.init();
+      closeFile();
+      $('capStatus').textContent = `Deleted “${oldName}”.`;
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      dialogNote('fileStatus', msg, true);
+      app.fail(msg);
+    } finally {
+      b.disabled = false;
+      b.removeAttribute('aria-busy');
+    }
   });
   btn('openBtn').addEventListener('click', async () => {
     const id = $<HTMLSelectElement>('openList').value;
-    if (!id || !(await session.open(id))) return;
-    closeFile();
-    $('capStatus').textContent = session.historyReset ? UPGRADED
-      : `Opened ${app.doc.name || 'Untitled'}.${songIsEmpty(app.doc) ? '' : ' Press Play, or Space, to hear it.'}`;
+    if (!id) return;
+    const b = btn('openBtn');
+    b.disabled = true;
+    b.textContent = 'Opening…';
+    b.setAttribute('aria-busy', 'true');
+    try {
+      if (await session.open(id)) {
+        closeFile();
+        $('capStatus').textContent = session.historyReset ? UPGRADED
+          : `Opened ${app.doc.name || 'Untitled'}.${songIsEmpty(app.doc) ? '' : ' Press Play, or Space, to hear it.'}`;
+      } else {
+        dialogNote('fileStatus', 'That song could not be opened.', true);
+      }
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      dialogNote('fileStatus', msg, true);
+      app.fail(msg);
+    } finally {
+      b.textContent = 'Open';
+      b.disabled = false;
+      b.removeAttribute('aria-busy');
+    }
   });
   btn('exportBtn').addEventListener('click', async () => {
-    const { bytes, missing } = await exportProject(app.doc, (ref) => session.blobs.get(ref));
-    if (missing.length) app.fail(`Exported without ${missing.length} missing file${missing.length === 1 ? '' : 's'}.`);
-    const copy = new ArrayBuffer(bytes.byteLength);
-    new Uint8Array(copy).set(bytes);
-    const blob = new Blob([copy]);
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `${(app.doc.name || 'earworm').replace(/[^\w.-]+/g, '_')}.zip`;
-    a.click();
-    URL.revokeObjectURL(a.href);
+    const b = btn('exportBtn');
+    b.disabled = true;
+    b.textContent = 'Exporting…';
+    b.setAttribute('aria-busy', 'true');
+    dialogNote('fileStatus', 'Packing project zip…');
+    try {
+      const { bytes, missing } = await exportProject(app.doc, (ref) => session.blobs.get(ref));
+      if (missing.length) app.fail(`Exported without ${missing.length} missing file${missing.length === 1 ? '' : 's'}.`);
+      const copy = new ArrayBuffer(bytes.byteLength);
+      new Uint8Array(copy).set(bytes);
+      const blob = new Blob([copy]);
+      const filename = `${(app.doc.name || 'earworm').replace(/[^\w.-]+/g, '_')}.zip`;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      const msg = missing.length
+        ? `Exported ${filename} (${missing.length} missing file${missing.length === 1 ? '' : 's'}).`
+        : `Exported ${filename}.`;
+      dialogNote('fileStatus', msg, missing.length > 0);
+      $('capStatus').textContent = msg;
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      dialogNote('fileStatus', msg, true);
+      app.fail(msg);
+    } finally {
+      b.textContent = 'Export zip';
+      b.disabled = false;
+      b.removeAttribute('aria-busy');
+    }
   });
   btn('exportWav').addEventListener('click', async () => {
     const button = btn('exportWav');
     button.disabled = true;
+    button.textContent = 'Rendering…';
+    button.setAttribute('aria-busy', 'true');
     const renderer = new OfflineRenderer();
     try {
       const compiler = new Compiler();
@@ -2142,28 +2355,43 @@ async function main(): Promise<void> {
       });
       const song = uploadsToSong(uploads);
       const seconds = songSeconds(app.doc);
+      dialogNote('fileStatus', 'Rendering the mix…');
       $('capStatus').textContent = 'Rendering the mix…';
       // At the rate the takes were captured at, as live playback runs: a take stretches only at
       // its own rate (docs/Q2.md), and the export then matches what is heard.
       const sampleRate = app.host?.sampleRate;
       const job = renderer.render(song, { once: true, settle: true, maxSeconds: Math.min(180, Math.max(2, seconds + 12)), ...(sampleRate ? { sampleRate } : {}) }, (p) => {
-        $('capStatus').textContent = `Rendering the mix: ${p.seconds.toFixed(1)} s…`;
+        const msg = `Rendering the mix: ${p.seconds.toFixed(1)} s…`;
+        dialogNote('fileStatus', msg);
+        $('capStatus').textContent = msg;
       });
       const res = await job.promise;
       const wavName = `${(app.doc.name || 'earworm').replace(/[^\w.-]+/g, '_')}.wav`;
       download(encodeWav([res.left, res.right], res.sampleRate), wavName);
-      $('capStatus').textContent = `Mix saved to your downloads as ${wavName}.`;
+      const doneMsg = `Mix saved to your downloads as ${wavName}.`;
+      dialogNote('fileStatus', doneMsg);
+      $('capStatus').textContent = doneMsg;
       acted('wav');
     } catch (e) {
-      app.fail(e instanceof Error ? e.message : String(e));
+      const msg = e instanceof Error ? e.message : String(e);
+      dialogNote('fileStatus', msg, true);
+      app.fail(msg);
     } finally {
       renderer.terminate();
+      button.textContent = 'Export mix (WAV)';
       button.disabled = false;
+      button.removeAttribute('aria-busy');
     }
   });
   $<HTMLInputElement>('importFile').addEventListener('change', async () => {
-    const file = $<HTMLInputElement>('importFile').files?.[0];
+    const input = $<HTMLInputElement>('importFile');
+    const file = input.files?.[0];
+    input.value = '';
     if (!file) return;
+    const wrap = input.closest('.file-button');
+    input.disabled = true;
+    wrap?.setAttribute('aria-busy', 'true');
+    dialogNote('fileStatus', `Importing ${file.name}…`);
     try {
       const got = await importProject(new Uint8Array(await file.arrayBuffer()));
       got.doc.id = newId('proj');
@@ -2175,17 +2403,32 @@ async function main(): Promise<void> {
         ? `Imported ${got.doc.name}. It was saved by an earlier version, so its undo history starts fresh.`
         : `Imported ${got.doc.name}.`;
     } catch (e) {
-      app.fail(e instanceof Error ? e.message : String(e));
+      const msg = e instanceof Error ? e.message : String(e);
+      dialogNote('fileStatus', msg, true);
+      app.fail(msg);
+    } finally {
+      input.disabled = false;
+      wrap?.removeAttribute('aria-busy');
     }
   });
   btn('cleanBtn').addEventListener('click', async () => {
-    const plan = cleanupPlan(app.doc, app.store.history.toJSON());
-    const drop = unusedRefs(await session.blobs.list(), plan);
-    for (const ref of drop) await session.blobs.del(ref);
-    if (plan.takeIds.length) app.run(() => app.store.dispatch('forgetTakes', { ids: plan.takeIds }));
-    $('capStatus').textContent = drop.length || plan.takeIds.length
-      ? `Removed ${plan.takeIds.length} unused take${plan.takeIds.length === 1 ? '' : 's'} and ${drop.length} file${drop.length === 1 ? '' : 's'}. Undo can restore a take’s place in the song, not audio that was deleted.`
-      : 'Nothing unused. Takes still named by Undo stay.';
+    const b = btn('cleanBtn');
+    b.disabled = true;
+    b.setAttribute('aria-busy', 'true');
+    try {
+      const plan = cleanupPlan(app.doc, app.store.history.toJSON());
+      const drop = unusedRefs(await session.blobs.list(), plan);
+      for (const ref of drop) await session.blobs.del(ref);
+      if (plan.takeIds.length) app.run(() => app.store.dispatch('forgetTakes', { ids: plan.takeIds }));
+      const msg = drop.length || plan.takeIds.length
+        ? `Removed ${plan.takeIds.length} unused take${plan.takeIds.length === 1 ? '' : 's'} and ${drop.length} file${drop.length === 1 ? '' : 's'}. Undo can restore a take’s place in the song, not audio that was deleted.`
+        : 'Nothing unused. Takes still named by Undo stay.';
+      dialogNote('fileStatus', msg);
+      $('capStatus').textContent = msg;
+    } finally {
+      b.disabled = false;
+      b.removeAttribute('aria-busy');
+    }
   });
 
   // ---- learn and demos
@@ -2306,7 +2549,10 @@ async function main(): Promise<void> {
       if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dlg.close();
     });
   });
-  btn('setupBtn').addEventListener('click', () => $<HTMLDialogElement>('setupDialog').showModal());
+  btn('setupBtn').addEventListener('click', () => {
+    dialogNote('setupStatus', '');
+    $<HTMLDialogElement>('setupDialog').showModal();
+  });
   btn('keysBtn').addEventListener('click', () => $<HTMLDialogElement>('keysDialog').showModal());
   btn('learnKeys').addEventListener('click', () => { $<HTMLDialogElement>('helpDialog').close(); $<HTMLDialogElement>('keysDialog').showModal(); });
 

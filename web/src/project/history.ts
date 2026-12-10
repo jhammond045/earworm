@@ -17,6 +17,8 @@ export class History {
 
   get canUndo(): boolean { return this.undoStack.length > 0; }
   get canRedo(): boolean { return this.redoStack.length > 0; }
+  get undoName(): string | null { return this.undoStack.at(-1)?.name ?? null; }
+  get redoName(): string | null { return this.redoStack.at(-1)?.name ?? null; }
 
   /** A new change: clears redo, drops the oldest group past the limit. */
   push(g: Group): void {

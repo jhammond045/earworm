@@ -659,6 +659,21 @@ body.learning [data-perf-key], body.learning .knob[data-key] input, body.learnin
 .status-row { display: flex; align-items: center; gap: var(--s-2); padding-bottom: var(--s-2); }
 .status-row .status { flex: 1; margin: 0; }
 .status-row .help { margin-left: auto; }
+.dialog-status {
+  margin-top: var(--s-4);
+  padding: 6px 10px;
+  border-radius: var(--r-1);
+  background: var(--well);
+  border: 1px solid var(--line);
+  color: var(--text);
+}
+.dialog-status.is-err {
+  background: var(--danger-bg);
+  border-color: var(--danger);
+  color: var(--err-text);
+}
+.dialog-status.is-err::before { content: "! "; font-family: var(--font); color: var(--danger); font-weight: 700; }
+button[aria-busy="true"], .file-button[aria-busy="true"] { cursor: progress; }
 .kit4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
 .kit4 input { width: 100%; }
 .chips { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: var(--s-2) 0; }
