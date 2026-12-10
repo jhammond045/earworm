@@ -797,6 +797,7 @@ async function main(): Promise<void> {
       const lv = Math.round(m.level * 100);
       num('metroLevel').value = String(lv);
       num('metroLevel').setAttribute('aria-valuetext', `${lv}%`);
+      $('metroLevelOut').textContent = `${lv}%`;
     }
     if (document.activeElement !== num('metroBar')) num('metroBar').value = String(m.bar);
     btn('metroVoice').textContent = m.voice === 'kit' ? 'Kit' : 'Tick';
@@ -1386,6 +1387,7 @@ async function main(): Promise<void> {
     const m = app.doc.metro ?? defaultMetro();
     const lv = Number(num('metroLevel').value);
     num('metroLevel').setAttribute('aria-valuetext', `${lv}%`);
+    $('metroLevelOut').textContent = `${lv}%`;
     const level = lv / 100;
     const i = Math.max(0, app.doc.layers.findIndex((l) => l.id === m.layerId));
     app.host?.setMetro(m.on, level, m.voice, i, m.slot, playedBar(app.doc, playingSection(app.doc)));

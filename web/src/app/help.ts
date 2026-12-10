@@ -47,4 +47,20 @@ export function placeBubbles(): void {
     const t = e.target;
     if (t instanceof HTMLElement && t.classList.contains('bubble') && (e as ToggleEvent).newState === 'open') place(t);
   }, true);
+  // Keep open bubbles anchored to their trigger on scroll or resize; close if the trigger scrolls out of view.
+  const syncOpen = () => {
+    const open = document.querySelectorAll<HTMLElement>('.bubble:popover-open');
+    for (const bubble of open) {
+      const button = document.querySelector<HTMLElement>(`[popovertarget="${bubble.id}"]`);
+      if (!button) continue;
+      const r = button.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0 || r.bottom < 0 || r.top > window.innerHeight || r.right < 0 || r.left > window.innerWidth) {
+        bubble.hidePopover();
+      } else {
+        place(bubble);
+      }
+    }
+  };
+  window.addEventListener('resize', syncOpen);
+  document.addEventListener('scroll', syncOpen, true);
 }

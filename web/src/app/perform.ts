@@ -380,7 +380,14 @@ export class PerformPanel {
 
   private showPerf(k: number, v: number): void {
     const input = this.els[`perf${k}`] as HTMLInputElement | undefined;
-    if (input && document.activeElement !== input) input.value = String(Math.round(v * 100));
+    if (input && document.activeElement !== input) {
+      const n = Math.round(v * 100);
+      const txt = k === 1 && n > 0 ? `+${n}%` : `${n}%`;
+      input.value = String(n);
+      input.setAttribute('aria-valuetext', txt);
+      const out = this.els[`perf${k}Out`];
+      if (out) out.textContent = txt;
+    }
   }
 
   /** Rebuild when the layer, its states or its patch changed (or `force`), then paint values. */
@@ -506,7 +513,9 @@ export class PerformPanel {
     input.value = String(value);
     input.setAttribute('aria-label', label);
     input.setAttribute('aria-valuetext', `${value}%`);
-    lab.append(t, input);
+    const out = document.createElement('output');
+    out.textContent = `${value}%`;
+    lab.append(t, input, out);
     return lab;
   }
 
@@ -658,14 +667,19 @@ export class PerformPanel {
         this.octave -= 1;
         this.status(`Keyboard octave C${this.octave} to C${this.octave + 1}.`);
         this.render(true);
-      });
+      }, this.octave <= 0 ? 'Already at the lowest octave' : 'Move keyboard down an octave (Z)');
+      down.disabled = this.octave <= 0;
+      const range = document.createElement('span');
+      range.className = 'dim mono';
+      range.textContent = `C${this.octave}–C${this.octave + 1}`;
       const up = this.button('Octave +', () => {
         if (this.octave >= 8) return;
         this.octave += 1;
         this.status(`Keyboard octave C${this.octave} to C${this.octave + 1}.`);
         this.render(true);
-      });
-      box.append(this.fieldset('Keys', keys, this.row(down, up)));
+      }, this.octave >= 8 ? 'Already at the highest octave' : 'Move keyboard up an octave (X)');
+      up.disabled = this.octave >= 8;
+      box.append(this.fieldset('Keys', keys, this.row(down, range, up)));
     }
 
     // Macros, XY pad, wheel, bend, pressure.
@@ -674,13 +688,17 @@ export class PerformPanel {
     MACRO_NAMES.forEach((name, k) => {
       const lab = this.slider(name, 0, 100, 50, `perf-macro-${k + 1}`);
       const input = lab.querySelector('input')!;
+      const out = lab.querySelector('output')!;
       input.dataset.perfKey = `macro${k + 1}`;
       input.setAttribute('aria-label', `${name} macro`);
       input.addEventListener('input', () => {
-        input.setAttribute('aria-valuetext', `${input.value}%`);
+        const txt = `${input.value}%`;
+        out.textContent = txt;
+        input.setAttribute('aria-valuetext', txt);
         this.setValue({ layer: l.id, key: `macro${k + 1}` }, Number(input.value) / 100);
       });
       this.els[`macro${k}`] = input;
+      this.els[`macro${k}Out`] = out;
       macros.append(lab);
     });
     box.append(this.fieldset('Macros', macros));
@@ -690,8 +708,11 @@ export class PerformPanel {
     ([['Mod wheel', 0, 0, 100], ['Pitch bend', 1, -100, 100], ['Pressure', 2, 0, 100]] as const).forEach(([name, k, lo, hi]) => {
       const lab = this.slider(name, lo, hi, 0, `perf-expr-${k}`);
       const input = lab.querySelector('input')!;
+      const out = lab.querySelector('output')!;
       const send = () => {
-        input.setAttribute('aria-valuetext', k === 1 && Number(input.value) > 0 ? `+${input.value}%` : `${input.value}%`);
+        const txt = k === 1 && Number(input.value) > 0 ? `+${input.value}%` : `${input.value}%`;
+        out.textContent = txt;
+        input.setAttribute('aria-valuetext', txt);
         app.host?.send(MSG_SET_PERF, i, k, 0, Number(input.value) / 100);
         app.rec.move(l.id, (['wheel', 'bend', 'pressure'] as const)[k], Number(input.value) / 100);
       };
@@ -706,6 +727,7 @@ export class PerformPanel {
         });
       }
       this.els[`perf${k}`] = input;
+      this.els[`perf${k}Out`] = out;
       perf.append(lab);
     });
     box.append(this.withHelp(this.fieldset('Expression', perf), 'Stand-ins for a keyboard\'s mod wheel, pitch bend and pressure. They move only what a route takes from them: add one in Sound, Mod. The bend springs back to the middle when you let go.'));
@@ -900,6 +922,8 @@ export class PerformPanel {
         const v = String(Math.round((st.macros[k] ?? 0.5) * 100));
         input.value = v;
         input.setAttribute('aria-valuetext', `${v}%`);
+        const out = this.els[`macro${k}Out`];
+        if (out) out.textContent = `${v}%`;
       }
     }
     const dot = this.els.xy?.querySelector<HTMLElement>('.dot');
