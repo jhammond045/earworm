@@ -406,6 +406,9 @@ body[data-place="perform"] #panel-perform { display: block; }
 .start p { margin: 0; max-width: 68ch; }
 .start .actions button { min-height: 40px; padding: 0 var(--s-4); }
 .start .hint { max-width: none; margin-bottom: 0; text-wrap: pretty; }
+/* An empty song has nothing for Feel to act on, so its row waits until the start card goes. Meter,
+   Morph and Lane stay: a bar, a marker or an automation lane can be set before the first note. */
+#panel-pattern:has(> #startCard:not([hidden])) #flexBox { display: none; }
 .next-card { display: none; }
 .next-card .next::after { content: " →"; }
 @media (min-width: 960px) {
