@@ -783,6 +783,12 @@ table.keys th[scope="rowgroup"] { padding-top: var(--s-4); color: var(--dim); fo
   body[data-place="perform"] #panel-perform { display: block; border-right: 0; }
   .gridwrap { max-height: 38vh; }
   .tl-body { max-height: none; }
+  /* The Track tab right above already names this panel; the heading stays for screen readers. */
+  #panel-pattern > h2 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* The timeline's toolbar stays one row: its selects give up width before its help button wraps. */
+  .tl-head { flex-wrap: nowrap; column-gap: var(--s-3); }
+  .tl-head label { min-width: 0; }
+  .tl-head select { min-width: 0; max-width: 100%; }
   .tour { bottom: 30px; }
 }
 @media (min-width: 1280px) {
@@ -791,13 +797,12 @@ table.keys th[scope="rowgroup"] { padding-top: var(--s-4); color: var(--dim); fo
   /* The width goes to the music: the pattern grid at its own width on the left (at most 45%),
      full height, and the timeline with Feel, Meter and the lanes beside it. */
   body:not([data-place="perform"]) #panel-pattern {
-    display: grid; grid-template-columns: fit-content(45%) minmax(0, 1fr); grid-template-rows: auto auto 1fr;
+    display: grid; grid-template-columns: fit-content(45%) minmax(0, 1fr); grid-template-rows: auto 1fr;
     column-gap: var(--s-5); align-content: start;
   }
-  #panel-pattern > h2 { grid-column: 1 / -1; }
-  #panel-pattern > .gridwrap { grid-column: 1; grid-row: 2 / span 2; align-self: start; max-height: calc(100dvh - 260px); }
-  #panel-pattern > .tl-wrap { grid-column: 2; grid-row: 2; margin-top: 0; }
-  #panel-pattern > .lanes { grid-column: 2; grid-row: 3; }
+  #panel-pattern > .gridwrap { grid-column: 1; grid-row: 1 / span 2; align-self: start; max-height: calc(100dvh - 230px); }
+  #panel-pattern > .tl-wrap { grid-column: 2; grid-row: 1; margin-top: 0; }
+  #panel-pattern > .lanes { grid-column: 2; grid-row: 2; }
 }
 @media (min-width: 1600px) {
   .wide-only { display: inline; }
