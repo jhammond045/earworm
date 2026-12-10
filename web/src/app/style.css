@@ -288,7 +288,10 @@ kbd {
   color: var(--hot);
   white-space: nowrap;
 }
-#projectName { font-family: var(--sans); justify-content: flex-start; max-width: 14em; overflow: hidden; text-overflow: ellipsis; }
+/* Readouts are dark slots without a border, so they do not pass for the inputs beside them. The
+   project's name is a title, not a value: plain text. */
+.readout { border-color: transparent; }
+#projectName { font-family: var(--sans); font-weight: 700; color: var(--text); background: transparent; padding-left: 2px; min-width: 0; justify-content: flex-start; max-width: 14em; overflow: hidden; text-overflow: ellipsis; }
 .stepper button { min-width: var(--ctl); padding: 2px 0; }
 #bpm { width: 4.2em; }
 #play, #stop { min-width: 5em; font-weight: 700; }
@@ -594,6 +597,8 @@ body.learning [data-perf-key], body.learning .knob[data-key] input, body.learnin
 .btn-grid .span2 { grid-column: 1 / -1; }
 .add { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.2rem, 1fr)); gap: var(--s-2); margin: 0 0 var(--s-3); }
 .add button { padding: 4px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Buttons that add something are dashed and unfilled: lighter than the controls that act on what is there. */
+.add button, #addSection, #meterAdd { border-style: dashed; background: transparent; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-4); margin: var(--s-2) 0; }
 .toolbar .lbl { font-weight: 700; min-width: 3.5em; }
 .toolbar .unit input { width: 5em; flex: none; }
