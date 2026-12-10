@@ -419,6 +419,13 @@ table.pattern { border-collapse: collapse; font-family: var(--font); font-size: 
 .tl-flex summary { cursor: pointer; min-height: 36px; display: flex; align-items: center; gap: var(--s-3); list-style-position: inside; }
 .tl-flex summary::-webkit-details-marker { margin-right: 4px; }
 .tl-flex .sum-name { font-weight: 700; }
+/* With no clip to quantize (or a free section) every Feel control is disabled and the summary says
+   why, so the form folds away until there is something for it to act on. */
+#flexBox:has(#flexOn:disabled) .flex-fields { display: none; }
+#flexBox:has(#flexOn:disabled):has(#flexNote:empty) .status-row { position: absolute; top: 6px; right: var(--s-3); padding: 0; }
+.tl-flex { position: relative; }
+/* On a big screen Feel's and Meter's fields keep to four columns instead of spreading across the lane. */
+.tl-flex .flex-fields { max-width: 64rem; }
 .tl-body { display: flex; max-height: 360px; overflow: auto; border: 1px solid var(--line); background: var(--well); }
 .tl-scroll { flex: 1; min-width: 0; }
 #timeline { display: block; touch-action: none; }
