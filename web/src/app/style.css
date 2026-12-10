@@ -388,7 +388,7 @@ body[data-place="perform"] #panel-perform { display: block; }
 .layer.on { background: var(--amber-dim); border-color: var(--accent); box-shadow: inset 4px 0 0 var(--accent); color: var(--hot); font-weight: 700; }
 .layer .num { color: var(--dim); min-width: 1ch; }
 .layer.on .num { color: inherit; }
-.layer .tag { margin-left: auto; font-family: var(--font); font-size: var(--fs-0); color: var(--hot); border: 1px solid var(--accent); padding: 0 4px; }
+.layer .tag { margin-left: auto; font-family: var(--sans); font-size: var(--fs-0); color: var(--hot); border: 1px solid var(--accent); padding: 0 4px; }
 .capture-mode { margin-top: var(--s-3); }
 
 /* ---- the track: pattern grid, timeline, Feel, lanes */
@@ -397,7 +397,7 @@ body[data-place="perform"] #panel-perform { display: block; }
 table.pattern { border-collapse: collapse; font-family: var(--font); font-size: 12px; width: max-content; min-width: 100%; }
 .pattern th, .pattern td { border: 1px solid var(--grid-line); padding: 0; }
 .pattern th {
-  position: sticky; top: 0; background: var(--head-bg); font-weight: 400; font-size: var(--fs-0);
+  position: sticky; top: 0; background: var(--head-bg); font-family: var(--sans); font-weight: 400; font-size: var(--fs-0);
   color: var(--dim); padding: 5px 6px; z-index: 1;
 }
 .pattern td.num { color: var(--dim); text-align: right; padding: 0 6px; background: var(--num-bg); width: 4.2em; white-space: nowrap; }
@@ -429,7 +429,7 @@ table.pattern { border-collapse: collapse; font-family: var(--font); font-size: 
   background: transparent; box-shadow: none; position: relative;
 }
 .tl-name.on { color: var(--hot); font-weight: 700; box-shadow: inset 3px 0 0 var(--accent); }
-.tl-slot { position: absolute; right: 6px; font-family: var(--font); font-size: var(--fs-0); line-height: 1; color: var(--dim); font-weight: 400; }
+.tl-slot { position: absolute; right: 6px; font-family: var(--sans); font-size: var(--fs-0); line-height: 1; color: var(--dim); font-weight: 400; }
 .lanes { margin-top: var(--s-3); display: flex; flex-direction: column; gap: var(--s-3); }
 .marklist { display: inline-flex; flex-wrap: wrap; gap: var(--s-2); }
 .marklist button { min-height: 28px; font-size: var(--fs-0); }
@@ -658,7 +658,7 @@ dialog { --label-w: 8.5em; }
   border-top: 1px solid var(--line); background: var(--panel);
 }
 .statusline .msg { color: var(--text); flex: 1 1 20em; min-width: 0; }
-.statusline .right { margin-left: auto; display: inline-flex; gap: var(--s-4); font-family: var(--font); }
+.statusline .right { margin-left: auto; display: inline-flex; gap: var(--s-4); font-variant-numeric: tabular-nums; }
 .statusline .warn { color: var(--hot); }
 .statusline .warn::before { content: "! "; }
 .statusline .next { min-height: 26px; padding: 0 10px; border-color: var(--accent); }
