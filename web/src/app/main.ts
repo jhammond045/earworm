@@ -1114,7 +1114,7 @@ async function main(): Promise<void> {
   btn('removeLayer').addEventListener('click', () => {
     const l = layer();
     if (!l || app.doc.layers.length < 2) return;
-    app.run(() => app.store.dispatch('removeLayer', { id: l.id }));
+    if (app.run(() => app.store.dispatch('removeLayer', { id: l.id }))) $('capStatus').textContent = `Removed the layer ${l.name}. Undo brings it back.`;
   });
   $<HTMLSelectElement>('zoom').addEventListener('change', () => {
     const z = Number($<HTMLSelectElement>('zoom').value);
@@ -1135,7 +1135,7 @@ async function main(): Promise<void> {
     const l = layer();
     if (!sec || !l) return;
     const clip = sec.clips[l.id];
-    if (!clip) { app.fail('That lane has nothing to quantize yet.'); return; }
+    if (!clip) { app.fail(`${l.name} has nothing to quantize in this section yet.`); return; }
     if (sec.feel !== 'grid') { app.fail('Quantize needs a grid section; free sections have no grid.'); return; }
     // Quantize turns Feel on at full strength with the Snap value as the grid (docs/quant.md): the
     // notes keep their played timing and the clip plays them on the grid.
@@ -1161,6 +1161,7 @@ async function main(): Promise<void> {
     if (!sec || app.doc.sections.length < 2) return;
     const i = app.doc.sections.findIndex((s) => s.id === sec.id);
     if (!app.run(() => app.store.dispatch('removeSection', { id: sec.id }))) return;
+    $('capStatus').textContent = `Removed section ${sec.name}. Undo brings it back.`;
     const next = app.doc.sections[Math.min(i, app.doc.sections.length - 1)];
     if (next) { app.ui.sectionId = next.id; app.ui.changed(); }
   });
@@ -1858,7 +1859,12 @@ async function main(): Promise<void> {
     const sec = section();
     const l = layer();
     if (!file || !sec || !l || !(await wake())) return;
-    capture.importFile(file, l.id, sec.id).catch((e) => app.fail(e instanceof Error ? e.message : String(e)));
+    capture.importFile(file, l.id, sec.id).catch((e) => {
+      const why = e instanceof Error ? e.message : String(e);
+      // The browser's own words for a file it cannot decode say nothing about which file or what to try.
+      $('capStatus').textContent = '';
+      app.fail(/decod/i.test(why) ? `${file.name} could not be read as audio. Try a WAV, MP3, M4A or OGG file.` : why);
+    });
   });
   $<HTMLSelectElement>('laneTarget').addEventListener('change', () => {
     const l = layer();
@@ -1968,7 +1974,12 @@ async function main(): Promise<void> {
     $<HTMLDialogElement>('fileDialog').close();
   });
   const closeFile = () => $<HTMLDialogElement>('fileDialog').close();
-  btn('newBtn').addEventListener('click', () => { closeFile(); void session.create('Untitled'); });
+  btn('newBtn').addEventListener('click', () => {
+    closeFile();
+    // A second empty Untitled would only be one more thing to tell apart in the Open list.
+    if (songIsEmpty(app.doc) && !app.store.history.canUndo) { app.clearError(); $('capStatus').textContent = 'This song is new and empty already.'; return; }
+    void session.create('Untitled');
+  });
   btn('saveBtn').addEventListener('click', async () => { await db.flush(); $('capStatus').textContent = 'Saved.'; acted('save'); });
   btn('saveAsBtn').addEventListener('click', async () => {
     const name = num('projNameInput').value.trim() || `${app.doc.name} copy`;
@@ -2225,7 +2236,9 @@ async function main(): Promise<void> {
     } catch (e) {
       const err = e as DOMException;
       const refused = err?.name === 'NotAllowedError' || err?.name === 'NotFoundError';
-      app.fail(refused ? `No microphone: ${err.message || err.name}. Everything but singing into it still works.` : e instanceof Error ? e.message : String(e));
+      app.fail(refused
+        ? `The microphone is not available (${err.message || err.name}). Allow it for this page in the browser’s address bar, then press again. Everything but singing still works.`
+        : e instanceof Error ? e.message : String(e));
       return false;
     }
   }
