@@ -243,7 +243,7 @@ export class AppCapture implements RecordHooks {
     window.clearTimeout(a.timer);
     if (a.counting) {
       host.stop();
-      this.status('Count-in cancelled.');
+      this.status('Count-in cancelled. Keep Capture held down while you sing.');
       return;
     }
     if (a.pass) {

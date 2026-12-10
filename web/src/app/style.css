@@ -267,7 +267,7 @@ kbd {
 #secPick { min-height: var(--ctl); max-width: 16em; }
 .stepper button { min-width: var(--ctl); padding: 2px 0; }
 #bpm { width: 4.2em; }
-#play, #stop { min-width: 5em; font-weight: 700; }
+#play { min-width: 5em; font-weight: 700; }
 #play[aria-pressed="true"] { box-shadow: inset 3px 0 0 var(--accent); }
 .glyph { font-size: 1.35em; line-height: 1; font-family: system-ui, sans-serif; }
 #undo, #redo { min-width: var(--ctl); }
@@ -644,7 +644,7 @@ table.keys th[scope="row"] { white-space: nowrap; font-weight: 400; }
 table.keys th[scope="rowgroup"] { padding-top: var(--s-4); color: var(--dim); font-size: var(--fs-0); text-transform: uppercase; letter-spacing: 0.06em; }
 
 /* ---- phone and tablet portrait: the page scrolls as a whole, and a dock at the bottom holds
-   the status, Play and Stop, the take buttons and the place tabs, where a thumb is. */
+   the status, Play, the take buttons and the place tabs, where a thumb is. */
 
 @media (max-width: 959px) {
   :root { --ctl: 44px; --places-h: 56px; --dock-h: 56px; --status-h: 30px; }
@@ -667,17 +667,19 @@ table.keys th[scope="rowgroup"] { padding-top: var(--s-4); color: var(--dim); fo
   .places [role="tab"] { flex: 1; min-height: var(--places-h); padding: 0 4px; border-bottom: 0; border-top: 3px solid transparent; }
   .places [role="tab"][aria-selected="true"] { border-top-color: var(--accent); background: var(--amber-dim); color: var(--hot); }
   .cluster.play {
-    position: fixed; z-index: 7; left: 0; width: 42%; bottom: calc(var(--places-h) + var(--safe-b)); height: var(--dock-h);
+    position: fixed; z-index: 7; left: 0; width: 24%; bottom: calc(var(--places-h) + var(--safe-b)); height: var(--dock-h);
     padding: 6px 4px 6px 8px; background: var(--panel); border-top: 1px solid var(--line); flex-wrap: nowrap;
   }
   .cluster.play button { flex: 1; min-width: 0; padding: 0 4px; }
   .cluster.takes {
-    position: fixed; z-index: 7; right: 0; width: 58%; bottom: calc(var(--places-h) + var(--safe-b)); height: var(--dock-h);
+    position: fixed; z-index: 7; right: 0; width: 76%; bottom: calc(var(--places-h) + var(--safe-b)); height: var(--dock-h);
     padding: 6px 8px 6px 4px; background: var(--panel); border-top: 1px solid var(--line); flex-wrap: nowrap;
   }
   .cluster.takes .into { display: none; }
   .cluster.takes > button, .cluster.takes > .file-button { flex: 1; min-width: 0; padding: 0 4px; justify-content: center; white-space: nowrap; overflow: hidden; }
   .cluster.takes .long { display: none; }
+  .cluster.takes > #capture { flex: 1.7; }
+  .cluster.takes > .file-button { flex: 0.9; }
   .statusline {
     position: fixed; z-index: 7; left: 0; right: 0; bottom: calc(var(--places-h) + var(--dock-h) + var(--safe-b));
     min-height: var(--status-h); padding: 2px var(--s-3); flex-wrap: nowrap; overflow: hidden;
@@ -698,13 +700,13 @@ table.keys th[scope="rowgroup"] { padding-top: var(--s-4); color: var(--dim); fo
   dialog:not(:modal) { top: auto; bottom: calc(var(--places-h) + var(--dock-h) + var(--status-h) + 120px); left: 8px; right: 8px; width: auto; max-height: 45dvh; }
   .knob { grid-template-columns: 5.5em minmax(60px, 1fr) 5em auto; }
 }
-/* A phone on its side: the place bar, Play and Stop, and the take buttons share one bottom row. */
+/* A phone on its side: the place bar, Play and the take buttons share one bottom row. */
 @media (max-width: 959px) and (max-height: 500px) {
   :root { --places-h: 48px; --dock-h: 0px; --status-h: 26px; }
   .places { right: auto; width: 40%; }
   .places [role="tab"] { min-height: 48px; }
-  .cluster.play { bottom: var(--safe-b); left: 40%; width: 24%; height: 48px; padding: 4px; }
-  .cluster.takes { bottom: var(--safe-b); width: 36%; height: 48px; padding: 4px; }
+  .cluster.play { bottom: var(--safe-b); left: 40%; width: 14%; height: 48px; padding: 4px; }
+  .cluster.takes { bottom: var(--safe-b); width: 46%; height: 48px; padding: 4px; }
 }
 @media (max-width: 959px) and (min-width: 600px) {
   .cluster.project { flex: 0 1 auto; }

@@ -60,7 +60,7 @@ export const LESSONS: Lesson[] = [
     demo: 'melody',
     steps: [
       { id: 'play', title: 'Play the section', target: 'transport', advance: 'play', action: 'Press Play',
-        body: 'This is a short demo song. Press Play, or Space: the first press opens the sound. One transport runs the whole track. Play starts at the selected section and Stop ends it. The highlighted pattern row is the beat you are hearing.' },
+        body: 'This is a short demo song. Press Play, or Space: the first press opens the sound. One transport runs the whole track. Play starts at the selected section; the same button, or Space, stops it. The highlighted pattern row is the beat you are hearing.' },
       { id: 'mic', title: 'The mic is yours to turn on', target: 'mic', advance: 'next', action: 'Next',
         body: 'Nothing listens until you ask. Mic turns the microphone on, and off again. Holding Capture with the mic off turns it on too.' },
       { id: 'metro', title: 'The click', target: 'metro', advance: 'metro', action: 'Press Click',

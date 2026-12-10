@@ -580,7 +580,6 @@ async function main(): Promise<void> {
     paintAudioChip();
     $('intoLayer').textContent = layer()?.name ?? '—';
     paintStart();
-    btn('stop').disabled = !app.host;
     num('projNameInput').value = doc.name;
   }
 
@@ -958,8 +957,12 @@ async function main(): Promise<void> {
     }
     acted('play');
   }
-  btn('play').addEventListener('click', () => { void playFromTop(); });
-  btn('stop').addEventListener('click', () => app.host?.stop());
+  /** One button and one key: play from the top of the section, or stop. */
+  function togglePlay(): void {
+    if (app.host && app.readMeters()?.[M_PLAYING] === 1) app.host.stop();
+    else void playFromTop();
+  }
+  btn('play').addEventListener('click', togglePlay);
   btn('secPrev').addEventListener('click', () => stepSection(-1));
   btn('secNext').addEventListener('click', () => stepSection(1));
   function stepSection(d: number): void {
@@ -1856,8 +1859,7 @@ async function main(): Promise<void> {
     const onControl = e.target instanceof Element && !!e.target.closest('button:not(.cell), summary, a, input[type="checkbox"], input[type="radio"]');
     if (e.key !== ' ' || e.repeat || onControl) return;
     e.preventDefault();
-    if (app.host && app.readMeters()?.[M_PLAYING] === 1) app.host.stop();
-    else void playFromTop();
+    togglePlay();
   });
   window.addEventListener('keyup', (e) => {
     if (e.code === 'KeyC' && capture.holding) void capture.end();
@@ -2155,6 +2157,7 @@ async function main(): Promise<void> {
     capture.poll();
     timeline.frame();
     document.body.classList.toggle('capturing', capture.holding || capture.recording);
+    btn('capture').classList.toggle('down', capture.holding);
     const recLabel = capture.recording ? '● Recording' : '● Record';
     if (btn('record').textContent !== recLabel) btn('record').textContent = recLabel;
     const singing = layer();
@@ -2183,7 +2186,7 @@ async function main(): Promise<void> {
       const playing = m[M_PLAYING] === 1;
       btn('play').setAttribute('aria-pressed', String(playing));
       btn('record').setAttribute('aria-pressed', String(capture.recording));
-      btn('play').textContent = playing ? '■ Playing' : '▶ Play';
+      btn('play').textContent = playing ? '■ Stop' : '▶ Play';
       const pos = m[M_SECTION_POS];
       const secPlaying = app.doc.sections[Math.round(m[M_SECTION])] ?? secNow;
       $('posRead').textContent = playing ? positionLabel(secPlaying, pos) : positionLabel(secNow, 0);

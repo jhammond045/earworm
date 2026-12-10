@@ -33,8 +33,7 @@
         <span id="posRead" class="readout pos" aria-live="off" aria-label="Position, bar and beat">1.1</span>
       </span>
       <span class="cluster play">
-        <button type="button" id="play" class="primary" aria-pressed="false" aria-keyshortcuts="Space" title="Play from the start of the section (Space)">▶ Play</button>
-        <button type="button" id="stop" disabled aria-keyshortcuts="Escape" title="Stop (Esc)">■ Stop</button>
+        <button type="button" id="play" class="primary" aria-pressed="false" aria-keyshortcuts="Space" title="Play from the start of the section; press again to stop (Space)">▶ Play</button>
       </span>
       <span class="cluster modes">
         <button type="button" id="loop" class="toggle" data-tour="loop" aria-pressed="true" title="After the last section, start again at the first.">Loop</button>
@@ -63,9 +62,9 @@
       </nav>
       <span class="cluster takes" role="group" aria-label="Put a take on the selected layer">
         <span class="into">Into layer <strong id="intoLayer">—</strong></span>
-        <button type="button" id="capture" data-tour="capture" aria-keyshortcuts="C" title="Hold (or hold C) to record into the selected layer. A stopped song gets a one-bar count-in. The first press turns the mic on.">◉ Capture</button>
+        <button type="button" id="capture" data-tour="capture" aria-keyshortcuts="C" title="Hold (or hold C) and sing; let go to keep it on the selected layer. A stopped song gets a one-bar count-in. The first press turns the mic on.">◉ Capture<span class="hold"> (hold)</span></button>
         <button type="button" id="record" class="toggle" aria-pressed="false" aria-keyshortcuts="R" title="Press (or R) to record a pass, again to stop: the mic into the selected layer, and the notes, knob moves and scene taps you play, as one undo step.">● Record</button>
-        <label class="file-button" title="Put an audio file on the selected layer as a take, from the start of the section, so Feel can quantize and stretch it.">Import<span class="long">&nbsp;take</span> <input type="file" id="importTake" accept="audio/*" aria-label="Import an audio file as a take"></label>
+        <label class="file-button" title="Put an audio file on the selected layer as a take, from the start of the section, so Feel can quantize and stretch it.">Import<span class="long">&nbsp;audio</span> <input type="file" id="importTake" accept="audio/*" aria-label="Import an audio file as a take"></label>
       </span>
     </div>
     <p id="deviceNote" class="hint device-note" hidden role="status"></p>
@@ -429,7 +428,7 @@
         <tr><th scope="row"><kbd>Space</kbd></th><td>Play or stop</td></tr>
         <tr><th scope="row"><kbd>C</kbd> (hold)</th><td>Capture into the selected layer (the first press turns the mic on)</td></tr>
         <tr><th scope="row"><kbd>R</kbd></th><td>Record a pass; again to stop</td></tr>
-        <tr><th scope="row"><kbd>Esc</kbd></th><td>Stop</td></tr>
+        <tr><th scope="row"><kbd>Esc</kbd></th><td>Stop the song</td></tr>
         <tr><th scope="row"><kbd>Ctrl</kbd>/<kbd>⌘</kbd> <kbd>Z</kbd></th><td>Undo (add <kbd>Shift</kbd> to redo)</td></tr>
         <tr><th scope="row"><kbd>Alt</kbd> <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></th><td>Track, Sound, Perform</td></tr>
         <tr><th scope="row"><kbd>?</kbd></th><td>This list</td></tr>
