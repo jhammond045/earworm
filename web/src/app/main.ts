@@ -138,13 +138,22 @@ async function main(): Promise<void> {
   /** Slider readouts: each paints its slider's value beside it, on input and after every render. */
   const readouts: (() => void)[] = [];
   function readout(input: HTMLInputElement, fmt: (v: number) => string, out: HTMLOutputElement = document.createElement('output')): HTMLOutputElement {
-    const paint = () => { out.textContent = fmt(Number(input.value)); };
+    const paint = () => {
+      const text = fmt(Number(input.value));
+      out.textContent = text;
+      input.setAttribute('aria-valuetext', text);
+    };
     input.addEventListener('input', paint);
     readouts.push(paint);
     paint();
     return out;
   }
   const pct = (v: number) => `${Math.round(v)}%`;
+  const announce = (msg: string) => {
+    const live = $('tlLive');
+    live.textContent = '';
+    requestAnimationFrame(() => { live.textContent = msg; });
+  };
 
   const section = () => app.doc.sections.find((s) => s.id === app.ui.sectionId) ?? app.doc.sections[0];
   const layer = () => app.doc.layers.find((l) => l.id === app.ui.layerId) ?? app.doc.layers[0];
@@ -285,6 +294,19 @@ async function main(): Promise<void> {
       tab.setAttribute('aria-selected', String(on));
       tab.tabIndex = on ? 0 : -1;
     }
+    // On wide screens the Layers and Sound tabs are hidden; label those landmarks directly instead of pointing aria-labelledby at hidden tabs.
+    const setPanelLabel = (panelId: string, tabId: string, label: string) => {
+      const p = $(panelId);
+      if (wideScreen.matches) {
+        p.removeAttribute('aria-labelledby');
+        p.setAttribute('aria-label', label);
+      } else {
+        p.removeAttribute('aria-label');
+        p.setAttribute('aria-labelledby', tabId);
+      }
+    };
+    setPanelLabel('panel-layers', 'tab-layers', 'Layers');
+    setPanelLabel('panel-sound', 'tab-sound', 'Sound');
     synth.performShown = place === 'perform';
     perform.setActive(place === 'perform');
     if (place === 'perform') perform.render();
@@ -627,7 +649,9 @@ async function main(): Promise<void> {
     num('level').value = String(l.level);
     if (document.activeElement !== num('pan')) {
       num('pan').value = String(Math.round(l.pan * 100));
-      $('panRead').textContent = panLabel(l.pan);
+      const pTxt = panLabel(l.pan);
+      $('panRead').textContent = pTxt;
+      num('pan').setAttribute('aria-valuetext', pTxt === 'C' ? 'Center' : pTxt);
     }
     btn('mute').setAttribute('aria-pressed', String(l.mute));
     btn('mute').classList.toggle('down', l.mute);
@@ -769,7 +793,11 @@ async function main(): Promise<void> {
     btn('metro').setAttribute('aria-pressed', String(m.on));
     btn('metro').classList.toggle('down', m.on);
     btn('metro').textContent = m.on ? 'Click on' : 'Click';
-    if (document.activeElement !== num('metroLevel')) num('metroLevel').value = String(Math.round(m.level * 100));
+    if (document.activeElement !== num('metroLevel')) {
+      const lv = Math.round(m.level * 100);
+      num('metroLevel').value = String(lv);
+      num('metroLevel').setAttribute('aria-valuetext', `${lv}%`);
+    }
     if (document.activeElement !== num('metroBar')) num('metroBar').value = String(m.bar);
     btn('metroVoice').textContent = m.voice === 'kit' ? 'Kit' : 'Tick';
     btn('undo').disabled = !app.store.history.canUndo;
@@ -928,6 +956,7 @@ async function main(): Promise<void> {
     const strength = Math.round((f?.strength ?? 1) * 100);
     if (document.activeElement !== num('flexStrength')) num('flexStrength').value = String(strength);
     $('flexStrengthOut').textContent = `${strength}%`;
+    num('flexStrength').setAttribute('aria-valuetext', `${strength}%`);
     if (document.activeElement !== num('flexCatch')) num('flexCatch').value = String(Math.round(((f?.catch ?? value / 2) / ups) * 1000));
     const kit = $('flexKit');
     kit.hidden = l?.kind !== 'beat';
@@ -990,7 +1019,11 @@ async function main(): Promise<void> {
     const amount = Math.min(0.75, Math.max(0.5, Number(num('flexSwing').value) / 100 || 0.5));
     setFlex((f) => (f.feel.kind === 'swing' ? { ...f, feel: { ...f.feel, amount } } : f));
   });
-  num('flexStrength').addEventListener('input', () => { $('flexStrengthOut').textContent = `${num('flexStrength').value}%`; });
+  num('flexStrength').addEventListener('input', () => {
+    const t = `${num('flexStrength').value}%`;
+    $('flexStrengthOut').textContent = t;
+    num('flexStrength').setAttribute('aria-valuetext', t);
+  });
   num('flexStrength').addEventListener('change', () => setFlex((f) => ({ ...f, strength: Number(num('flexStrength').value) / 100 })));
   num('flexCatch').addEventListener('change', () => {
     const sec = section();
@@ -1086,6 +1119,7 @@ async function main(): Promise<void> {
       if (app.run(() => app.store.dispatch('addHit', { section: sec.id, layer: l.id, hit: { id, t, dur: 200, slot: 0, strength: 0.8, shape: SHAPE } }))) {
         app.ui.select(l.id, [id]);
         if (!app.host) $('capStatus').textContent = 'Hit added. Press Play, or Space, to hear it.';
+        announce(`Added kick on ${l.name}, row ${cursor.row + 1}`);
         acted('hit');
       }
     } else {
@@ -1093,6 +1127,7 @@ async function main(): Promise<void> {
       if (app.run(() => app.store.dispatch('addNote', { section: sec.id, layer: l.id, note: { id, t, dur: step, cents: 4800, hard: 0.35 } }))) {
         app.ui.select(l.id, [id]);
         if (!app.host) $('capStatus').textContent = 'Note added. Press Play, or Space, to hear it.';
+        announce(`Added C4 on ${l.name}, row ${cursor.row + 1}`);
         acted('note');
       }
     }
@@ -1106,8 +1141,13 @@ async function main(): Promise<void> {
     const view = cellView(sec, l, cursor.row);
     const use = ids.length ? ids : view.eventId ? [view.eventId] : [];
     if (!use.length) return;
-    if (l.kind === 'beat') app.run(() => app.store.dispatch('deleteHits', { section: sec.id, layer: l.id, ids: use }));
-    else app.run(() => app.store.dispatch('deleteNotes', { section: sec.id, layer: l.id, ids: use }));
+    if (l.kind === 'beat') {
+      if (app.run(() => app.store.dispatch('deleteHits', { section: sec.id, layer: l.id, ids: use }))) {
+        announce(`Removed ${use.length === 1 ? 'hit' : `${use.length} hits`} from ${l.name}`);
+      }
+    } else if (app.run(() => app.store.dispatch('deleteNotes', { section: sec.id, layer: l.id, ids: use }))) {
+      announce(`Removed ${use.length === 1 ? 'note' : `${use.length} notes`} from ${l.name}`);
+    }
   }
 
   $('pattern').addEventListener('keydown', (e) => {
@@ -1127,10 +1167,15 @@ async function main(): Promise<void> {
             const hit = clip?.kind === 'beat' ? clip.hits.find((h) => h.id === selIds[0]) : undefined;
             if (hit) {
               const slot = Math.max(0, Math.min(3, hit.slot + (e.key === 'ArrowUp' ? -1 : 1)));
-              app.run(() => app.store.dispatch('setHitSlot', { section: sec.id, layer: l.id, ids: selIds, slot }));
+              if (app.run(() => app.store.dispatch('setHitSlot', { section: sec.id, layer: l.id, ids: selIds, slot }))) {
+                announce(`Set hit to ${['kick', 'snare', 'hat', 'open'][slot] ?? `slot ${slot + 1}`}`);
+              }
             }
-          } else {
-            app.run(() => app.store.dispatch('moveNotes', { section: sec.id, layer: l.id, ids: selIds, dt: 0, dcents: e.key === 'ArrowUp' ? 100 : -100 }));
+          } else if (app.run(() => app.store.dispatch('moveNotes', { section: sec.id, layer: l.id, ids: selIds, dt: 0, dcents: e.key === 'ArrowUp' ? 100 : -100 }))) {
+            const nowSec = section();
+            const nowL = app.doc.layers[cursor.col];
+            const label = nowSec && nowL ? cellView(nowSec, nowL, cursor.row).label : '';
+            announce(label ? `Moved note to ${label}` : `Moved note ${e.key === 'ArrowUp' ? 'up' : 'down'} a semitone`);
           }
         }
         return;
@@ -1152,7 +1197,10 @@ async function main(): Promise<void> {
       const cellId = sec && l ? cellView(sec, l, cursor.row).eventId : null;
       const ids = app.ui.selection.layerId === l?.id && app.ui.selection.ids.length ? app.ui.selection.ids : cellId ? [cellId] : [];
       if (sec && l?.kind === 'beat' && ids.length) {
-        app.run(() => app.store.dispatch('setHitSlot', { section: sec.id, layer: l.id, ids, slot: Number(e.key) - 1 }));
+        const slot = Number(e.key) - 1;
+        if (app.run(() => app.store.dispatch('setHitSlot', { section: sec.id, layer: l.id, ids, slot }))) {
+          announce(`Set hit to ${['kick', 'snare', 'hat', 'open'][slot] ?? `slot ${slot + 1}`}`);
+        }
       }
     }
   });
@@ -1336,7 +1384,9 @@ async function main(): Promise<void> {
   });
   num('metroLevel').addEventListener('input', () => {
     const m = app.doc.metro ?? defaultMetro();
-    const level = Number(num('metroLevel').value) / 100;
+    const lv = Number(num('metroLevel').value);
+    num('metroLevel').setAttribute('aria-valuetext', `${lv}%`);
+    const level = lv / 100;
     const i = Math.max(0, app.doc.layers.findIndex((l) => l.id === m.layerId));
     app.host?.setMetro(m.on, level, m.voice, i, m.slot, playedBar(app.doc, playingSection(app.doc)));
   });
@@ -1497,7 +1547,9 @@ async function main(): Promise<void> {
   num('pan').addEventListener('input', () => {
     const l = layer();
     const pan = Number(num('pan').value) / 100;
-    $('panRead').textContent = panLabel(pan);
+    const pTxt = panLabel(pan);
+    $('panRead').textContent = pTxt;
+    num('pan').setAttribute('aria-valuetext', pTxt === 'C' ? 'Center' : pTxt);
     const i = app.doc.layers.findIndex((x) => x.id === l?.id);
     if (i >= 0) app.host?.setLayer(i, LAYER_PAN, pan);
     if (l) app.rec.move(l.id, 'layer.pan', pan);

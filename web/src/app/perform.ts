@@ -142,8 +142,12 @@ export class PerformPanel {
         if (e.repeat) return;
         const l = this.deps.layer();
         if (!l || l.kind === 'beat') return;
-        this.octave = Math.min(8, Math.max(0, this.octave + (e.code === 'KeyX' ? 1 : -1)));
-        this.render(true);
+        const next = Math.min(8, Math.max(0, this.octave + (e.code === 'KeyX' ? 1 : -1)));
+        if (next !== this.octave) {
+          this.octave = next;
+          this.status(`Keyboard octave C${this.octave} to C${this.octave + 1}.`);
+          this.render(true);
+        }
         return;
       }
       const k = this.qkeys.get(e.code);
@@ -410,6 +414,7 @@ export class PerformPanel {
     const c = captureOf(l);
     const set = (next: CaptureMode) => { app.run(() => app.store.dispatch('setLayer', { id: l.id, capture: next })); };
     const mode = document.createElement('select');
+    mode.name = 'captureMode';
     mode.setAttribute('aria-label', 'Takes into this layer');
     mode.append(new Option('Mono (one line)', 'mono', false, c.mode === 'mono'), new Option('Poly (chords)', 'poly', false, c.mode === 'poly'));
     mode.addEventListener('change', () => set({ ...c, mode: mode.value === 'poly' ? 'poly' : 'mono' }));
@@ -423,6 +428,7 @@ export class PerformPanel {
     let help: string;
     if (c.mode === 'poly') {
       const inst = document.createElement('select');
+      inst.name = 'polyInstrument';
       inst.setAttribute('aria-label', 'Instrument');
       const names: Record<Instrument, string> = { guitar: 'guitar (E2–E6)', piano: 'piano (A0–C8)', other: 'other (A1–C7)' };
       for (const k of INSTRUMENTS) inst.append(new Option(names[k], k, false, k === c.instrument));
@@ -430,6 +436,7 @@ export class PerformPanel {
       const instLab = field('Instrument', inst);
       const voices = patchVoices(l);
       const ch = document.createElement('select');
+      ch.name = 'polyChannels';
       ch.setAttribute('aria-label', 'Notes at once');
       for (let k = 1; k <= MAX_CHANNELS; k++) {
         const o = new Option(String(k), String(k), false, k === c.channels);
@@ -486,17 +493,19 @@ export class PerformPanel {
     return b;
   }
 
-  private slider(label: string, min: number, max: number, value: number): HTMLLabelElement {
+  private slider(label: string, min: number, max: number, value: number, name: string): HTMLLabelElement {
     const lab = document.createElement('label');
     const t = document.createElement('span');
     t.textContent = label;
     const input = document.createElement('input');
     input.type = 'range';
+    input.name = name;
     input.min = String(min);
     input.max = String(max);
     input.step = '1';
     input.value = String(value);
     input.setAttribute('aria-label', label);
+    input.setAttribute('aria-valuetext', `${value}%`);
     lab.append(t, input);
     return lab;
   }
@@ -511,6 +520,7 @@ export class PerformPanel {
 
     // Layer, Listen, Arm, MIDI.
     const pickLayer = document.createElement('select');
+    pickLayer.name = 'perfLayer';
     pickLayer.setAttribute('aria-label', 'Layer to play');
     for (const x of doc.layers) pickLayer.append(new Option(x.name, x.id, false, x.id === l.id));
     pickLayer.addEventListener('change', () => { app.ui.layerId = pickLayer.value; app.ui.changed(); });
@@ -643,8 +653,18 @@ export class PerformPanel {
         play(b, 0, noteCents(note), QWERTY_KEYS[n]);
         keys.append(b);
       }
-      const down = this.button('Octave −', () => { this.octave = Math.max(0, this.octave - 1); this.render(true); });
-      const up = this.button('Octave +', () => { this.octave = Math.min(8, this.octave + 1); this.render(true); });
+      const down = this.button('Octave −', () => {
+        if (this.octave <= 0) return;
+        this.octave -= 1;
+        this.status(`Keyboard octave C${this.octave} to C${this.octave + 1}.`);
+        this.render(true);
+      });
+      const up = this.button('Octave +', () => {
+        if (this.octave >= 8) return;
+        this.octave += 1;
+        this.status(`Keyboard octave C${this.octave} to C${this.octave + 1}.`);
+        this.render(true);
+      });
       box.append(this.fieldset('Keys', keys, this.row(down, up)));
     }
 
@@ -652,11 +672,14 @@ export class PerformPanel {
     const macros = document.createElement('div');
     macros.className = 'sliders';
     MACRO_NAMES.forEach((name, k) => {
-      const lab = this.slider(name, 0, 100, 50);
+      const lab = this.slider(name, 0, 100, 50, `perf-macro-${k + 1}`);
       const input = lab.querySelector('input')!;
       input.dataset.perfKey = `macro${k + 1}`;
       input.setAttribute('aria-label', `${name} macro`);
-      input.addEventListener('input', () => this.setValue({ layer: l.id, key: `macro${k + 1}` }, Number(input.value) / 100));
+      input.addEventListener('input', () => {
+        input.setAttribute('aria-valuetext', `${input.value}%`);
+        this.setValue({ layer: l.id, key: `macro${k + 1}` }, Number(input.value) / 100);
+      });
       this.els[`macro${k}`] = input;
       macros.append(lab);
     });
@@ -665,9 +688,10 @@ export class PerformPanel {
     const perf = document.createElement('div');
     perf.className = 'sliders';
     ([['Mod wheel', 0, 0, 100], ['Pitch bend', 1, -100, 100], ['Pressure', 2, 0, 100]] as const).forEach(([name, k, lo, hi]) => {
-      const lab = this.slider(name, lo, hi, 0);
+      const lab = this.slider(name, lo, hi, 0, `perf-expr-${k}`);
       const input = lab.querySelector('input')!;
       const send = () => {
+        input.setAttribute('aria-valuetext', k === 1 && Number(input.value) > 0 ? `+${input.value}%` : `${input.value}%`);
         app.host?.send(MSG_SET_PERF, i, k, 0, Number(input.value) / 100);
         app.rec.move(l.id, (['wheel', 'bend', 'pressure'] as const)[k], Number(input.value) / 100);
       };
@@ -705,6 +729,7 @@ export class PerformPanel {
     });
     const time = document.createElement('input');
     time.type = 'number';
+    time.name = 'sceneMs';
     time.min = '0';
     time.max = '60000';
     time.step = '10';
@@ -741,6 +766,7 @@ export class PerformPanel {
     };
     const axes = [0, 1].map((a) => {
       const sel = document.createElement('select');
+      sel.name = a === 0 ? 'xyAcross' : 'xyUp';
       sel.setAttribute('aria-label', a === 0 ? 'What the pad moves across' : 'What the pad moves up');
       options(sel, pf?.xy[a] ?? null);
       return sel;
@@ -832,6 +858,7 @@ export class PerformPanel {
     grid.className = 'fields';
     for (let c = 0; c < MIDI_CHANNELS; c++) {
       const sel = document.createElement('select');
+      sel.name = `midi-ch-${c + 1}`;
       sel.setAttribute('aria-label', `Layer MIDI channel ${c + 1} plays`);
       sel.append(new Option('the selected layer', ''));
       for (const x of doc.layers) sel.append(new Option(x.name, x.id));
@@ -869,7 +896,11 @@ export class PerformPanel {
     const st = this.app.ui.editState(cur);
     for (let k = 0; k < 8; k++) {
       const input = this.els[`macro${k}`] as HTMLInputElement | undefined;
-      if (input && document.activeElement !== input) input.value = String(Math.round((st.macros[k] ?? 0.5) * 100));
+      if (input && document.activeElement !== input) {
+        const v = String(Math.round((st.macros[k] ?? 0.5) * 100));
+        input.value = v;
+        input.setAttribute('aria-valuetext', `${v}%`);
+      }
     }
     const dot = this.els.xy?.querySelector<HTMLElement>('.dot');
     const empty = this.els.xy?.querySelector<HTMLElement>('.xy-empty');

@@ -330,7 +330,9 @@ export class SynthPanel {
       const i = lay.index.get(key)!;
       const v = st.values[key] ?? lay.init[i];
       if (document.activeElement !== k.input) k.input.value = String(Math.round(v * 1000));
-      k.out.value = readout(lay.descs[i], v);
+      const read = readout(lay.descs[i], v);
+      k.out.value = read;
+      k.input.setAttribute('aria-valuetext', read);
       this.paintRing(l, lay, key, v, k.ring);
       const into = routesInto(p, key);
       k.badges.replaceChildren(...into.map(({ route, scope }) => {
@@ -353,6 +355,7 @@ export class SynthPanel {
       const lab = document.createElement('label');
       lab.textContent = 'Kit slot ';
       const s = document.createElement('select');
+      s.name = 'patchKitSlot';
       l.patch.voices.forEach((_, k) => {
         const o = document.createElement('option');
         o.value = String(k);
@@ -391,6 +394,7 @@ export class SynthPanel {
       const lab = document.createElement('label');
       const box = document.createElement('input');
       box.type = 'checkbox';
+      box.name = `onset-${c.env}`;
       box.checked = l.patch.voices[this.slot].mods.find((m) => m.id === c.env)?.trigger === 'onset';
       box.addEventListener('change', () => {
         const cur = this.layer();
@@ -414,6 +418,7 @@ export class SynthPanel {
     track.className = 'track';
     const input = document.createElement('input');
     input.type = 'range';
+    input.name = `patch-${key}`;
     input.min = '0';
     input.max = '1000';
     input.step = '1';
@@ -547,6 +552,7 @@ export class SynthPanel {
     const vp = p.voices[this.slot];
     const menu = (aria: string, first: string, items: [string, string, boolean][], pick: (v: string) => void) => {
       const s = document.createElement('select');
+      s.name = `struct-${first.replace(/\W+/g, '-').replace(/^-|-$/g, '').toLowerCase()}`;
       s.setAttribute('aria-label', aria);
       const o0 = document.createElement('option');
       o0.value = '';
@@ -594,6 +600,7 @@ export class SynthPanel {
       const lab = document.createElement('label');
       const box = document.createElement('input');
       box.type = 'checkbox';
+      box.name = `wire-${(c.module ?? c.fx ?? c.mod ?? 'x')}-${text.replace(/\W+/g, '-').toLowerCase()}`;
       box.checked = on;
       box.addEventListener('change', () => fn(box.checked));
       lab.append(box, ` ${text}`);
@@ -840,12 +847,16 @@ export class SynthPanel {
     const lab = document.createElement('label');
     lab.textContent = 'Add a route from ';
     const src = document.createElement('select');
+    src.name = 'newRouteSource';
+    src.setAttribute('aria-label', 'Source for new route');
     for (const o of [...this.els.pick.options].filter((x) => x.value)) src.append(o.cloneNode(true));
     src.value = this.picked || src.options[0]?.value || '';
     lab.append(src);
     const tl = document.createElement('label');
     tl.textContent = 'to ';
     const tgt = document.createElement('select');
+    tgt.name = 'newRouteTarget';
+    tgt.setAttribute('aria-label', 'Target for new route');
     const fill = () => {
       const [lo, hi] = lay.ranges[this.slot];
       const voice = !isLayerSource(src.value);
@@ -963,6 +974,7 @@ export class SynthPanel {
       lab.textContent = `${label} `;
       const i = document.createElement('input');
       i.type = 'number';
+      i.name = `shaper-${field}`;
       i.step = String(step);
       i.value = String(v);
       i.addEventListener('change', () => set({ [field]: Number(i.value) }, true));
@@ -975,11 +987,17 @@ export class SynthPanel {
     bend.textContent = 'Bend ';
     const bi = document.createElement('input');
     bi.type = 'range';
+    bi.name = 'shaper-bend';
     bi.min = '-100';
     bi.max = '100';
     bi.value = String(Math.round(r.bend * 100));
     bi.setAttribute('aria-label', 'Bend of the curve');
-    bi.addEventListener('input', () => { set({ bend: Number(bi.value) / 100 }, false); paintCurve(canvas, { ...r, points: pts, bend: Number(bi.value) / 100 }, NaN); });
+    bi.setAttribute('aria-valuetext', `${bi.value}%`);
+    bi.addEventListener('input', () => {
+      bi.setAttribute('aria-valuetext', `${bi.value}%`);
+      set({ bend: Number(bi.value) / 100 }, false);
+      paintCurve(canvas, { ...r, points: pts, bend: Number(bi.value) / 100 }, NaN);
+    });
     bi.addEventListener('change', () => set({ bend: Number(bi.value) / 100 }, true));
     bend.append(bi);
     grid.append(bend);
@@ -994,6 +1012,8 @@ export class SynthPanel {
       const lab = document.createElement('label');
       lab.textContent = `${label} `;
       const s = document.createElement('select');
+      s.name = `shaper-${field}`;
+      s.setAttribute('aria-label', label);
       for (const [v, t] of opts) {
         const o = document.createElement('option');
         o.value = v;
@@ -1014,6 +1034,7 @@ export class SynthPanel {
       const lab = document.createElement('label');
       const box = document.createElement('input');
       box.type = 'checkbox';
+      box.name = 'shaper-latch';
       box.checked = r.latch;
       box.addEventListener('change', () => set({ latch: box.checked }, true));
       lab.append(box, ' Latch at note start');
@@ -1030,12 +1051,14 @@ export class SynthPanel {
     amt.textContent = 'Amount ';
     const ar = document.createElement('input');
     ar.type = 'range';
+    ar.name = 'route-amount';
     ar.min = '-1000';
     ar.max = '1000';
     ar.value = String(Math.round(toReal(lay.descs[ai], st.values[ak] ?? lay.init[ai]) * 1000));
     ar.setAttribute('aria-label', 'Route amount');
     const ao = document.createElement('output');
     ao.value = (Number(ar.value) / 1000).toFixed(2);
+    ar.setAttribute('aria-valuetext', ao.value);
     const args = (doc: Project) => {
       const cur = doc.layers.find((x) => x.id === l.id)!;
       return { layer: cur.id, state: this.app.ui.editState(cur).id, values: { [ak]: amountNorm(Number(ar.value) / 1000) } };
