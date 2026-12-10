@@ -399,7 +399,7 @@ table.pattern { border-collapse: collapse; font-family: var(--font); font-size: 
   background: transparent; box-shadow: none; position: relative;
 }
 .tl-name.on { color: var(--hot); font-weight: 700; box-shadow: inset 3px 0 0 var(--accent); }
-.tl-slot { position: absolute; right: 6px; font-family: var(--font); font-size: 10px; line-height: 1; color: var(--dim); font-weight: 400; }
+.tl-slot { position: absolute; right: 6px; font-family: var(--font); font-size: var(--fs-0); line-height: 1; color: var(--dim); font-weight: 400; }
 .lanes { margin-top: var(--s-3); display: flex; flex-direction: column; gap: var(--s-3); }
 .marklist { display: inline-flex; flex-wrap: wrap; gap: var(--s-2); }
 .marklist button { min-height: 28px; font-size: var(--fs-0); }
