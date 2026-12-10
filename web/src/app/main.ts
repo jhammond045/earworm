@@ -259,10 +259,12 @@ async function main(): Promise<void> {
       sw.dataset.kind = l.kind;
       sw.style.background = '#' + l.color.toString(16).padStart(6, '0');
       sw.title = l.kind;
+      const num = document.createElement('span');
+      num.textContent = String(i + 1);
+      num.className = 'mono num';
       const name = document.createElement('span');
-      name.textContent = `${i + 1}  ${l.name}`;
-      name.className = 'mono';
-      b.append(sw, name);
+      name.textContent = l.name;
+      b.append(sw, num, name);
       if (l.mute) {
         const tag = document.createElement('span');
         tag.className = 'tag';

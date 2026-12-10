@@ -263,7 +263,7 @@ kbd {
   color: var(--hot);
   white-space: nowrap;
 }
-#projectName { justify-content: flex-start; max-width: 14em; overflow: hidden; text-overflow: ellipsis; }
+#projectName { font-family: var(--sans); justify-content: flex-start; max-width: 14em; overflow: hidden; text-overflow: ellipsis; }
 .stepper button { min-width: var(--ctl); padding: 2px 0; }
 #bpm { width: 4.2em; }
 #play, #stop { min-width: 5em; font-weight: 700; }
@@ -321,7 +321,7 @@ body.capturing .ribbon-empty, .ribbonwrap.drawn .ribbon-empty { display: none; }
   background: var(--well); border: 1px solid var(--line); border-radius: var(--r-1);
   padding: 1px 6px 2px; display: grid; grid-template-columns: 1fr auto; gap: 0 6px; align-items: center;
 }
-.scope .name { font-family: var(--font); font-size: var(--fs-0); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scope .name { font-family: var(--sans); font-size: var(--fs-0); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .scope .voices { font-family: var(--font); font-size: var(--fs-0); color: var(--hot); }
 .scope .bar { grid-column: 1 / -1; height: 4px; background: var(--track); border-radius: 1px; padding: 0; display: block; }
 .scope .bar > span { display: block; height: 100%; background: var(--accent); width: 0%; border-radius: 1px; }
@@ -358,6 +358,8 @@ body[data-place="perform"] #panel-perform { display: block; }
 .layer .sw[data-kind="beat"] { border-radius: 1px; }
 .layer .sw[data-kind="texture"] { width: 10px; height: 10px; transform: rotate(45deg); border-radius: 1px; margin: 0 1px; }
 .layer.on { background: var(--amber-dim); border-color: var(--accent); box-shadow: inset 4px 0 0 var(--accent); color: var(--hot); font-weight: 700; }
+.layer .num { color: var(--dim); min-width: 1ch; }
+.layer.on .num { color: inherit; }
 .layer .tag { margin-left: auto; font-family: var(--font); font-size: var(--fs-0); color: var(--hot); border: 1px solid var(--accent); padding: 0 4px; }
 .capture-mode { margin-top: var(--s-3); }
 
