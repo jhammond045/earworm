@@ -231,6 +231,7 @@ kbd {
 }
 .skip:focus { top: 8px; }
 .hint { color: var(--dim); font-size: var(--fs-0); margin: 4px 0; max-width: 68ch; }
+.hint.what { margin: 0 0 var(--s-2); }
 .row { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-3); align-items: center; }
 .row + .row { margin-top: var(--s-2); }
 

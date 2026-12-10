@@ -813,7 +813,7 @@ async function main(): Promise<void> {
     $('flexSummary').textContent = !clip ? 'nothing on this layer in this section yet'
       : !grid ? 'a free section has no grid'
       : f?.on ? `on · ${gridName}${f.triplets ? ' triplets' : ''} · ${strength}%${f.feel.kind === 'swing' ? ` · swing ${Math.round(f.feel.amount * 100)}%` : ''} · ${audio.value === 'hits' ? 'hits' : 'smooth'}`
-      : 'off: the clip plays as performed';
+      : 'off: plays with the timing you performed';
   }
 
   /** What the Feel row says about the clip: what its anchors are, and what Q1 cannot move yet. */
@@ -834,7 +834,7 @@ async function main(): Promise<void> {
     const raw = inputAt(l.patch) >= 0 && clip.take
       ? placed ? ' The raw input is stretched with the anchors.' : ' The raw input plays at the timing it was performed: the take has no placement to stretch it by.'
       : '';
-    return clip.flex?.on ? `${what}${raw}` : 'Off: the clip plays as performed.';
+    return clip.flex?.on ? `${what}${raw}` : 'Off: this layer plays with the timing you performed. Quantize, or On, puts it on the grid.';
   }
 
   /** Change the selected clip's Feel. */
@@ -1815,14 +1815,14 @@ async function main(): Promise<void> {
     if (!host || !app.stream) return;
     const button = btn('measure');
     button.disabled = true;
-    $('capStatus').textContent = 'Measuring the round trip…';
+    $('capStatus').textContent = 'Measuring the mic timing: five chirps…';
     try {
       const r = await measureRoundTrip(host.ctx, app.stream);
       if (r.medianMs == null) { app.fail(r.error ?? 'No chirp came back.'); return; }
       const ms = Math.max(0, Math.min(400, Math.round(r.medianMs)));
       capture.roundTripMs = ms;
       num('roundTrip').value = String(ms);
-      $('capStatus').textContent = `Round trip ${ms} ms from ${r.found} chirps.`;
+      $('capStatus').textContent = `Mic timing set to ${ms} ms, from ${r.found} chirps. Takes now land on the beat.`;
       $('deviceNote').hidden = true;
       acted('measure');
     } catch (e) {
@@ -1843,7 +1843,7 @@ async function main(): Promise<void> {
     if (capture.holding) capture.cancel();
     const note = $('deviceNote');
     note.hidden = false;
-    note.textContent = 'The audio device changed. Capture is paused. Measure the round trip again before the next take.';
+    note.textContent = 'The audio device changed. Capture is paused. Open Setup and press Measure again before the next take.';
   });
 
   // ---- capture and keys
@@ -2330,7 +2330,7 @@ async function main(): Promise<void> {
       const row = playing ? playRow(secPlaying, writtenAt(app.doc, secPlaying, pos)) : -1;
       if (playing && playedBar(app.doc, secPlaying) !== metroBar) pushMetro(app.doc, secPlaying);
       const beat = m[M_METRO_BEAT];
-      $('posRead').title = beat >= 0 ? `Beat ${Math.round(beat) + 1} of the bar` : '';
+      $('posRead').title = beat >= 0 ? `Beat ${Math.round(beat) + 1} of the bar` : 'Where the song is: beat, then step, like the rows of the pattern';
       document.querySelectorAll('#pattern tbody tr').forEach((tr) => {
         tr.classList.toggle('play', tr instanceof HTMLElement && Number(tr.dataset.row) === row);
       });

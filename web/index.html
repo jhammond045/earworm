@@ -30,7 +30,7 @@
       </span>
       <span class="cluster tempo">
         <label><span class="lbl">BPM</span> <input id="bpm" type="number" min="20" max="400" step="1" value="100" aria-label="Tempo in beats per minute"></label>
-        <span id="posRead" class="readout pos" aria-live="off" aria-label="Position, bar and beat">1.1</span>
+        <span id="posRead" class="readout pos" aria-live="off" aria-label="Position, beat and step" title="Where the song is: beat, then step, like the rows of the pattern">1.1</span>
       </span>
       <span class="cluster play">
         <button type="button" id="play" class="primary" aria-pressed="false" aria-keyshortcuts="Space" title="Play from the start of the section; press again to stop (Space)">▶ Play</button>
@@ -107,7 +107,7 @@
         <label class="field" id="beatsLabel">Beats <input id="beats" type="number" min="1" max="64" step="1" value="8" aria-label="Section length in beats"></label>
         <label class="field" id="secondsLabel" hidden>Seconds <input id="seconds" type="number" min="1" max="120" step="1" value="8" aria-label="Section length in seconds"></label>
         <label class="field">Repeats <input id="repeats" type="number" min="1" max="32" step="1" value="1" aria-label="How many times the section plays"></label>
-        <label class="field">Ramp <span class="unit"><input id="ramp" type="number" min="0" max="60000" step="10" value="0" aria-label="Tempo ramp from the previous section, milliseconds"><span>ms</span></span></label>
+        <label class="field" title="How long the tempo takes to arrive from the section before">Ramp <span class="unit"><input id="ramp" type="number" min="0" max="60000" step="10" value="0" aria-label="Tempo ramp from the previous section, milliseconds"><span>ms</span></span></label>
       </div>
       <div class="btn-grid">
         <button type="button" id="secEarlier" aria-label="Move this section earlier">↑ Earlier</button>
@@ -193,7 +193,7 @@
       <div class="lanes">
         <div class="toolbar morph" data-tour="morph">
           <span class="lbl">Morph</span>
-          <button type="button" id="addMarker" title="Add a marker at the pattern cursor's row, to the state being edited">Add marker at row</button>
+          <button type="button" id="addMarker" title="Add a marker at the pattern cursor's row, to the state being edited">Add marker at the cursor</button>
           <label>Shape
             <select id="morphShape" aria-label="Morph shape">
               <option>line</option><option>ease</option><option>late</option><option>step</option><option>wobble</option>
@@ -220,9 +220,9 @@
       <h2>Sound <span id="soundLayer" class="dim"></span></h2>
       <div class="views" data-tour="sound-views">
         <span role="tablist" aria-label="Sound views" class="seg">
-          <button type="button" role="tab" data-view="simple" aria-selected="true">Simple</button>
-          <button type="button" role="tab" data-view="patch" aria-selected="false" data-tour="patch-view">Patch</button>
-          <button type="button" role="tab" data-view="mod" aria-selected="false" data-tour="mod-view">Mod</button>
+          <button type="button" role="tab" data-view="simple" aria-selected="true" title="The preset and the big controls">Simple</button>
+          <button type="button" role="tab" data-view="patch" aria-selected="false" data-tour="patch-view" title="Every module and value of the sound">Patch</button>
+          <button type="button" role="tab" data-view="mod" aria-selected="false" data-tour="mod-view" title="What moves what: the modulation routes">Mod</button>
         </span>
         <button type="button" class="help push" popovertarget="h-views" aria-label="About the sound views">?</button>
         <div id="h-views" class="bubble" popover>Simple is the preset, Tune, the states, the macros and how your voice and other sounds shape this layer. Patch shows every value of the layer's sound, module by module, and lets you add, remove and rewire them. Mod lists the routes that move those values. In Patch, the blue bar under a slider shows how far its routes can move it, and the mark where the sound has it now; pick a source under Modulate with, then press + beside a slider to route it there.</div>
@@ -258,6 +258,7 @@
         <fieldset data-tour="tune" id="tuneBox">
           <legend>Tune <button type="button" class="help" popovertarget="h-tune" aria-label="About Tune">?</button></legend>
           <div id="h-tune" class="bubble" popover>How a take's recorded pitch is shaped. Pitch snap pulls it to the scale; Speed is how fast it gets there; Vibrato keeps or flattens the wobble; Level evens the take's loudness: 0% keeps it as sung, and toward 100% quiet notes come up and loud ones come down. Slides says how a sung slide moves: Glide follows it, Gliss steps by semitones, Jump goes straight to the next note. A new take fills Root, Scale and the reference; Fill from take does it again.</div>
+          <p class="hint what">How a take’s sung pitch is pulled into tune.</p>
           <div class="sliders" id="tuneRanges"></div>
           <div class="fields">
             <label class="field">Slides
@@ -276,6 +277,7 @@
         <fieldset data-tour="states">
           <legend>States <button type="button" class="help" popovertarget="h-states" aria-label="About states">?</button></legend>
           <div id="h-states" class="bubble" popover>A state is a full setting of the layer's sound. The preset, the macros and Influence edit the state picked here. Morph markers and Perform's scenes move the layer from one state to another. Up to eight.</div>
+          <p class="hint what">A state is one whole setting of this sound. Make several and move between them.</p>
           <div class="fields one">
             <label class="field">Editing <select id="state" aria-label="Sound state"></select></label>
             <label class="field">Name <input id="stateName" type="text" aria-label="State name" data-tour="state-name"></label>
@@ -289,16 +291,19 @@
         <fieldset data-tour="macros">
           <legend>Macros <button type="button" class="help" popovertarget="h-macros" aria-label="About macros">?</button></legend>
           <div id="h-macros" class="bubble" popover>Eight named moves on the state you are editing, on top of the preset. The sound follows while you drag; letting go is one undo step.</div>
+          <p class="hint what">Eight big knobs on the state you are editing.</p>
           <div id="macros" class="sliders"></div>
         </fieldset>
         <fieldset data-tour="gestures">
           <legend>Gestures <button type="button" class="help" popovertarget="h-gestures" aria-label="About gestures">?</button></legend>
           <div id="h-gestures" class="bubble" popover>How far your voice pushes this layer while it plays live: how loud, how open, how hard, how breathy, and the mouth's shape. On a beat layer, Follow is how far a hit follows the sung shape.</div>
+          <p class="hint what">How far your voice pushes this sound while it plays live.</p>
           <div id="gestures" class="sliders"></div>
         </fieldset>
         <fieldset data-tour="kit" id="kitBox">
           <legend>Kit slot <button type="button" class="help" popovertarget="h-kit" aria-label="About kit slots">?</button></legend>
           <div id="h-kit" class="bubble" popover>One hit, from the mic or a file, becomes the picked slot: the match treats it as a decaying sound. Hear slot plays it. Hold Teach and repeat one sound: the next beat take groups its hits with what you taught.</div>
+          <p class="hint what">Turn one hit of your own into a drum of this kit.</p>
           <div class="fields one">
             <label class="field">Slot <select id="kitSlot" aria-label="Kit slot"></select></label>
           </div>
@@ -313,6 +318,7 @@
         <fieldset data-tour="influence">
           <legend>Influence <button type="button" class="help" popovertarget="h-influence" aria-label="About Influence">?</button></legend>
           <div id="h-influence" class="bubble" popover>Move this state toward a sound: choose a file, or hold Listen and make the sound. The meters show how far each aspect would move. Amount and the aspect boxes decide how much of Tone, Shape, Motion, Grit and Space is used; Commit writes the blend into the state. Saved lists sounds kept on the Influence page. Play source plays the file; Hold note plays this layer at the source's pitch.</div>
+          <p class="hint what">Move this sound toward another sound: a file, or one you make.</p>
           <div class="actions">
             <label class="file-button">From a file <input id="infFile" type="file" accept="audio/*" aria-label="Audio file to match"></label>
             <button type="button" id="listen" title="Hold and make the sound you want this layer to move toward">Listen (hold)</button>

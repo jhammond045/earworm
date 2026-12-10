@@ -231,7 +231,7 @@ export class MeterRow {
     }
     $('meterNote').textContent = note;
     $('meterSummary').textContent = !l ? '' : !grid ? 'a free section has no beats'
-      : `${lock === 'mixed' ? 'clips differ' : mine ? mine.name : 'free'}${set ? ` · plays ${p.join(' ')}` : ' · as written'}`;
+      : `${lock === 'mixed' ? 'clips differ' : mine ? mine.name : 'free'}${set ? ` · plays ${p.join(' ')}` : ' · bars play as written'}`;
   }
 
   private chip(beat: number, i: number, n: number, enabled: boolean, tabbable: boolean): HTMLElement {
