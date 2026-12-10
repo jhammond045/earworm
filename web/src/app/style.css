@@ -616,8 +616,8 @@ body.learning [data-perf-key], body.learning .knob[data-key] input, body.learnin
 .seg.radios label:first-child { margin-left: 0; border-radius: var(--r-1) 0 0 var(--r-1); }
 .seg.radios label:last-child { border-radius: 0 var(--r-1) var(--r-1) 0; }
 .seg.radios input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.seg.radios label:has(input:checked) { background: var(--amber-dim); border-color: var(--accent); color: var(--hot); font-weight: 700; z-index: 1; }
-.seg.radios label:has(input:checked)::before { content: "✓ "; }
+/* The picked theme looks like the picked Sound view: fill, bold and a bar along the bottom edge. */
+.seg.radios label:has(input:checked) { background: var(--amber-dim); border-color: var(--accent); color: var(--hot); font-weight: 700; z-index: 1; box-shadow: inset 0 -3px 0 var(--accent); }
 .seg.radios label:has(input:focus-visible) { outline: var(--focus); outline-offset: 2px; }
 .midi-state { color: var(--dim); }
 .views { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); }
