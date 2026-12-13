@@ -11,352 +11,15 @@
     try { const t = localStorage.getItem('earworm.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch { /* storage off */ }
   </script>
   <link rel="stylesheet" href="/src/app/style.css">
+  <link rel="stylesheet" href="/src/ui/hardware.css">
 </head>
-<body data-place="pattern">
-  <a class="skip" href="#panel-pattern">Skip to the track</a>
-  <a class="skip" href="#panel-sound">Skip to the sound</a>
+<body>
+  <a class="skip" href="#deck">Skip to the deck</a>
+  <!-- The hardware chassis (src/ui/layout.ts): the rail, the three sides, the Worm rack and the
+       telemetry strip are built into #appRoot by src/app/main.ts. -->
+  <div id="appRoot"></div>
   <div id="error" class="err" role="alert" hidden><span id="errorText"></span><button type="button" id="errorDismiss" class="err-close" aria-label="Dismiss error" title="Dismiss">×</button></div>
-  <header class="top" data-tour="transport">
-    <div class="bar transport" role="toolbar" aria-label="Transport">
-      <span class="cluster project">
-        <span class="brand" aria-label="Earworm"><span id="logo" class="logo" aria-hidden="true">EARWORM</span></span>
-        <span data-tour="file"><button type="button" id="fileBtn" title="Open, save, export">File</button></span>
-        <button type="button" id="projectName" class="readout" title="Rename this song">—</button>
-      </span>
-      <span class="cluster stepper" data-tour="section" role="group" aria-label="Section">
-        <button type="button" id="secPrev" aria-label="Previous section" title="Previous section">‹</button>
-        <select id="secPick" class="readout" aria-label="Section" title="Go to a section, or add one"></select>
-        <button type="button" id="secNext" aria-label="Next section" title="Next section">›</button>
-      </span>
-      <span class="cluster tempo">
-        <label><span class="lbl">BPM</span> <input id="bpm" type="number" min="20" max="400" step="1" value="100" aria-label="Tempo in beats per minute"></label>
-        <span id="posRead" class="readout pos" aria-live="off" aria-label="Position, beat and step" title="Where the song is: beat, then step, like the rows of the pattern">1.1</span>
-      </span>
-      <span class="cluster play">
-        <button type="button" id="play" class="primary" aria-pressed="false" aria-keyshortcuts="Space" title="Play from the start of the section; press again to stop (Space)">▶ Play</button>
-      </span>
-      <span class="cluster modes">
-        <button type="button" id="loop" class="toggle" data-tour="loop" aria-pressed="true" title="After the last section, start again at the first.">Loop</button>
-        <span data-tour="metro"><button type="button" id="metro" class="toggle" aria-pressed="false" title="A click on every beat. Heard live only, never in a take or an export. Its level, bar and sound are in Setup.">Click</button></span>
-      </span>
-      <span class="cluster" data-tour="undo">
-        <button type="button" id="undo" aria-label="Undo" aria-keyshortcuts="Control+Z Meta+Z" title="Undo (Ctrl or ⌘ Z)"><span class="glyph" aria-hidden="true">↶</span><span class="wide-only"> Undo</span></button>
-        <button type="button" id="redo" aria-label="Redo" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z" title="Redo (Shift Ctrl or ⌘ Z)"><span class="glyph" aria-hidden="true">↷</span><span class="wide-only"> Redo</span></button>
-      </span>
-      <span class="cluster audio" data-tour="mic">
-        <button type="button" id="micBtn" class="toggle" aria-pressed="false" title="Turn the microphone on or off. Use headphones. Nothing listens until you turn it on.">Mic</button>
-        <span id="audioState" class="chip" role="status" hidden></span>
-      </span>
-      <span class="cluster aux">
-        <button type="button" id="setupBtn" title="Mic timing, the click, the theme">Setup</button>
-        <span data-tour="help"><button type="button" id="helpBtn" title="Lessons and demos">Learn</button></span>
-        <button type="button" id="keysBtn" aria-label="Keyboard shortcuts" aria-keyshortcuts="Shift+?" title="Keyboard shortcuts (?)">?</button>
-      </span>
-    </div>
-    <div class="bar placebar">
-      <nav class="places" role="tablist" aria-label="Places">
-        <button type="button" role="tab" id="tab-layers" aria-selected="false" aria-controls="panel-layers">Layers<span id="tabLayer" class="tab-sub"></span></button>
-        <button type="button" role="tab" id="tab-pattern" aria-selected="true" aria-controls="panel-pattern" aria-keyshortcuts="Alt+1">Track</button>
-        <button type="button" role="tab" id="tab-sound" aria-selected="false" aria-controls="panel-sound" aria-keyshortcuts="Alt+2">Sound<span id="tabSound" class="tab-sub"></span></button>
-        <button type="button" role="tab" id="tab-perform" aria-selected="false" aria-controls="panel-perform" aria-keyshortcuts="Alt+3">Perform</button>
-      </nav>
-      <span class="cluster takes" role="group" aria-label="Put a take on the selected layer">
-        <span class="into">Into layer <strong id="intoLayer">—</strong></span>
-        <button type="button" id="capture" data-tour="capture" aria-keyshortcuts="C" title="Hold (or hold C) and sing; let go to keep it on the selected layer. A stopped song gets a one-bar count-in. The first press turns the mic on.">◉ Capture<span class="hold"> (hold)</span></button>
-        <button type="button" id="record" class="toggle" aria-pressed="false" aria-keyshortcuts="R" title="Press (or R) to record a pass, again to stop: the mic into the selected layer, and the notes, knob moves and scene taps you play, as one undo step.">● Record</button>
-        <label class="file-button" title="Put an audio file on the selected layer as a take, from the start of the section, so Feel can quantize and stretch it.">Import<span class="long">&nbsp;audio</span> <input type="file" id="importTake" accept="audio/*" aria-label="Import an audio file as a take"></label>
-      </span>
-    </div>
-    <p id="deviceNote" class="hint device-note" hidden role="status"></p>
-  </header>
-  <div class="monitor" data-tour="klont">
-    <canvas id="klont" width="144" height="144" aria-label="Klont. Spikes follow bright and grit, wobble follows motion, the halo follows space."></canvas>
-    <div class="ribbonwrap">
-      <canvas id="ribbon" data-tour="ribbon" aria-label="Live pitch ribbon. It grows while Capture is held."></canvas>
-      <span class="ribbon-empty" aria-hidden="true">Your voice draws here while Capture is held.</span>
-    </div>
-    <div id="scopes" class="scopes" aria-label="Voices sounding per layer"></div>
-  </div>
-  <div class="workspace">
-    <aside class="panel" id="panel-layers" data-tour="layers" role="tabpanel" aria-labelledby="tab-layers" tabindex="-1">
-      <h2>Layers <button type="button" class="help" popovertarget="h-layers" aria-label="About layers">?</button></h2>
-      <div id="h-layers" class="bubble" popover>Each layer is one instrument. A circle is a melody, a square a beat and a diamond a texture; a muted layer says mute. Capture, Record, Import, Sound and Perform all act on the selected layer.</div>
-      <div id="layerList" class="layers" role="listbox" aria-label="Layers"></div>
-      <div class="add" role="group" aria-label="Add a layer">
-        <button type="button" id="addMelody" title="Add a melody layer">+ Melody</button>
-        <button type="button" id="addBeat" title="Add a beat layer">+ Beat</button>
-        <button type="button" id="addTexture" title="Add a texture layer">+ Texture</button>
-      </div>
-      <div class="fields" data-tour="layer-edit">
-        <div class="field">
-          <label for="layerName">Name</label>
-          <span class="with-action"><input id="layerName" type="text" aria-label="Layer name"><button type="button" id="removeLayer" title="Remove this layer">Remove</button></span>
-        </div>
-      </div>
-      <div id="captureMode" class="capture-mode"></div>
-      <h2 class="sub">Section <button type="button" class="help" popovertarget="h-section" aria-label="About the section">?</button></h2>
-      <div id="h-section" class="bubble" popover>The section the pattern and timeline show; the stepper in the transport picks it. Grid counts beats at the tempo, Free counts seconds. Repeats is how many times it plays. Ramp is how long the tempo takes to arrive from the section before.</div>
-      <div class="fields section-edit" data-tour="section-edit">
-        <label class="field">Name <input id="secRename" type="text" aria-label="Section name"></label>
-        <label class="field" data-tour="feel">Time
-          <select id="feel" aria-label="Section time, on a grid or free">
-            <option value="grid">Grid</option>
-            <option value="free">Free</option>
-          </select>
-        </label>
-        <label class="field" id="beatsLabel">Beats <input id="beats" type="number" min="1" max="64" step="1" value="8" aria-label="Section length in beats"></label>
-        <label class="field" id="secondsLabel" hidden>Seconds <input id="seconds" type="number" min="1" max="120" step="1" value="8" aria-label="Section length in seconds"></label>
-        <label class="field">Repeats <input id="repeats" type="number" min="1" max="32" step="1" value="1" aria-label="How many times the section plays"></label>
-        <label class="field" title="How long the tempo takes to arrive from the section before">Ramp <span class="unit"><input id="ramp" type="number" min="0" max="60000" step="10" value="0" aria-label="Tempo ramp from the previous section, milliseconds"><span>ms</span></span></label>
-      </div>
-      <div class="btn-grid">
-        <button type="button" id="secEarlier" aria-label="Move this section earlier">↑ Earlier</button>
-        <button type="button" id="secLater" aria-label="Move this section later">↓ Later</button>
-        <button type="button" id="dupSection" title="Copy this section after itself">Copy</button>
-        <button type="button" id="removeSection" title="Remove this section">Remove</button>
-        <button type="button" id="addSection" class="span2" title="Add an empty section after this one">+ Section</button>
-      </div>
-    </aside>
-    <main class="panel" id="panel-pattern" role="tabpanel" aria-labelledby="tab-pattern" tabindex="-1">
-      <h2>Track</h2>
-      <section id="startCard" class="start" aria-labelledby="startTitle" hidden>
-        <h3 id="startTitle">This song is empty. Start here.</h3>
-        <p id="startLead">Hum a line and Earworm turns it into notes, or listen to a finished one first.</p>
-        <div class="actions">
-          <button type="button" id="startSing" class="primary">◉ Hum or sing a line</button>
-          <button type="button" id="startDemo">▶ Hear a demo song</button>
-          <button type="button" id="startLesson">Take the tour</button>
-        </div>
-        <p class="hint">Use headphones when you sing. To write notes by hand, double-click (or double-tap) a row of the grid below.</p>
-      </section>
-      <section id="nextCard" class="start next-card" aria-label="Next steps" hidden>
-        <p id="nextMsg"></p>
-        <div class="actions" id="nextCardSteps"></div>
-        <button type="button" id="nextClose" class="push" aria-label="Hide these steps" title="Hide these steps">×</button>
-      </section>
-      <div class="gridwrap" data-tour="pattern">
-        <table class="pattern" id="pattern" role="grid" aria-label="Pattern. Arrows move, Enter adds, Delete removes."></table>
-      </div>
-      <div class="tl-wrap" data-tour="timeline">
-        <div class="toolbar tl-head">
-          <label>Zoom
-            <select id="zoom" aria-label="Timeline zoom">
-              <option value="0.5">½</option>
-              <option value="1" selected>Fit</option>
-              <option value="2">2×</option>
-              <option value="4">4×</option>
-            </select>
-          </label>
-          <label data-tour="quantize">Snap <select id="snap" aria-label="Timeline snap"></select></label>
-          <button type="button" id="quantize" title="Turn Feel on for this lane at the Snap grid">Quantize</button>
-          <label data-tour="takes">Take <select id="takeStack" aria-label="Which take the ribbon follows"></select></label>
-          <button type="button" class="help push" popovertarget="h-timeline" aria-label="About the timeline">?</button>
-          <div id="h-timeline" class="bubble" popover>Each lane is a layer in time: bars are written notes, ribbons are a take's pitch and loudness, blocks are hits on their kit slot's row. Drag to move, drag a note's right edge to change its length, double-click (or double-tap) empty space to add. Drag a hit up or down to another slot. Snap is the grid a drag lands on; Quantize turns on Feel for the lane. With the timeline focused, the arrows pick and Shift with an arrow moves.</div>
-        </div>
-        <div class="tl-body" id="tlBody">
-          <div id="tlNames" class="tl-names"></div>
-          <div class="tl-scroll" id="tlScroll">
-            <canvas id="timeline" tabindex="0" aria-label="Section timeline. Left and right pick a note or hit, up and down pick a lane, Shift with an arrow moves it, Delete removes."></canvas>
-          </div>
-        </div>
-        <span id="tlLive" class="sr" aria-live="polite"></span>
-        <p id="tlNote" class="status"></p>
-        <details class="tl-flex" id="flexBox">
-          <summary><span class="sum-name">Feel</span> <span id="flexSummary" class="dim"></span></summary>
-          <div class="fields flex-fields" role="group" aria-label="Feel: quantize when the track plays">
-            <label class="field check"><span>On</span><input type="checkbox" id="flexOn"></label>
-            <label class="field">Grid <select id="flexGrid" aria-label="Feel grid"></select></label>
-            <label class="field check"><span>Triplets</span><input type="checkbox" id="flexTriplets"></label>
-            <label class="field">Groove <select id="flexFeel" aria-label="Groove, straight or swing"><option value="straight">Straight</option><option value="swing">Swing</option></select></label>
-            <label class="field" id="flexSwingWrap">Swing <span class="unit"><input type="number" id="flexSwing" min="50" max="75" step="1" aria-label="Swing, percent"><span>%</span></span></label>
-            <label class="field">Strength <span class="range"><input type="range" id="flexStrength" min="0" max="100" step="1" aria-label="Feel strength"><output id="flexStrengthOut"></output></span></label>
-            <label class="field">Catch ± <span class="unit"><input type="number" id="flexCatch" min="0" max="500" step="1" aria-label="Catch, ms"><span>ms</span></span></label>
-            <label class="field">Audio <select id="flexAudio" aria-label="How the take's audio is stretched"><option value="hits">Hits</option><option value="smooth">Smooth</option></select></label>
-            <div class="field wide" id="flexKit"><span>Kit slots %</span><span class="kit4"><input id="flexKit0" type="number" min="0" max="100" step="5" aria-label="Kit slot 1 strength, percent"><input id="flexKit1" type="number" min="0" max="100" step="5" aria-label="Kit slot 2 strength, percent"><input id="flexKit2" type="number" min="0" max="100" step="5" aria-label="Kit slot 3 strength, percent"><input id="flexKit3" type="number" min="0" max="100" step="5" aria-label="Kit slot 4 strength, percent"></span></div>
-          </div>
-          <div class="status-row"><p id="flexNote" class="status"></p><button type="button" class="help" popovertarget="h-feel" aria-label="About Feel">?</button></div>
-          <div id="h-feel" class="bubble" popover>Feel plays the lane's notes or hits on a grid while the track plays, and keeps what you played underneath. Strength brings some of the played timing back; Catch is how far from a grid line a note is still pulled to it. Groove swings every other grid step. Audio says how a take's own sound is stretched to follow: Hits cuts it at each attack, Smooth stretches it evenly.</div>
-        </details>
-        <details class="tl-flex" id="meterBox" data-tour="meter">
-          <summary><span class="sum-name">Meter</span> <span id="meterSummary" class="dim"></span></summary>
-          <div class="fields flex-fields" role="group" aria-label="Meter: play the beats of each bar in a new order">
-            <label class="field">Lock <select id="meterLock" aria-label="Which meter this layer's clips lock to"></select></label>
-            <label class="field"><span id="meterBeatsName">Bar</span> <span class="unit"><input type="number" id="meterBeats" min="2" max="16" step="1" aria-label="Beats per bar of the meter"><span>beats</span></span></label>
-            <div class="field wide"><span>Play</span><span class="beat-row"><span id="meterChips" class="beat-chips" role="toolbar" aria-label="The beats each bar plays, in order. Arrows move, Shift with an arrow moves a beat, Enter repeats, Delete drops."></span><button type="button" id="meterAdd" title="Add a beat: the first one the bar does not play yet, or the last again">+ Beat</button></span></div>
-            <label class="field">Typed <input type="text" id="meterPattern" inputmode="numeric" autocomplete="off" spellcheck="false" aria-label="The pattern typed as beat numbers, for example 1 3 4 2; empty plays as written"></label>
-            <div class="field wide"><span>Presets</span><span class="with-action"><select id="meterPreset" aria-label="Common patterns"></select><button type="button" id="meterAll" title="Play this section's pattern in every section">Copy to all</button></span></div>
-          </div>
-          <div class="status-row"><p id="meterNote" class="status"></p><button type="button" class="help" popovertarget="h-meter" aria-label="About meters">?</button></div>
-          <div id="h-meter" class="bubble" popover>A meter cuts each bar into beats and plays them in the order you give, for every clip locked to it: 1 2 3 drops the last beat of a 4-beat bar, 1 2 3 3 plays the third beat twice, 1 3 4 2 shuffles the bar. Lock picks the meter for all of this layer's clips; Free plays them as written. Meter 1 also sets the section's length, the bar lines and the click's accent. The pattern belongs to this section. Press a beat to repeat it, drag it to move it, × to drop it, or type the numbers. Each cut falls on the clip's own hit nearest the beat, so a hit played a little early stays with its beat. A held sound in a dropped beat can ring on without its attack.</div>
-        </details>
-      </div>
-      <div class="lanes">
-        <div class="toolbar morph" data-tour="morph">
-          <span class="lbl">Morph</span>
-          <button type="button" id="addMarker" title="Add a marker at the pattern cursor's row, to the state being edited">Add marker at the cursor</button>
-          <label>Shape
-            <select id="morphShape" aria-label="Morph shape">
-              <option>line</option><option>ease</option><option>late</option><option>step</option><option>wobble</option>
-            </select>
-          </label>
-          <label>Length <span class="unit"><input id="morphLen" type="number" min="0" max="8000" step="10" value="400" aria-label="Morph length in milliseconds"><span>ms</span></span></label>
-          <button type="button" class="help push" popovertarget="h-morph" aria-label="About morph markers">?</button>
-          <div id="h-morph" class="bubble" popover>A marker moves the layer's sound to one of its states over Length, along Shape. Markers sit in the strip under each lane; drag one to move it. The list below names each marker's state; press one to remove it. A marker's notches count its state's number, so you can tell them apart without the colors.</div>
-        </div>
-        <div id="morphList" class="marklist"></div>
-        <div class="toolbar" data-tour="lane">
-          <span class="lbl">Lane</span>
-          <label>Shows
-            <select id="laneTarget" aria-label="What the automation strip under the selected layer shows"></select>
-          </label>
-          <button type="button" id="laneClear" title="Remove every point of this lane from the clip">Remove lane</button>
-          <button type="button" class="help push" popovertarget="h-lane" aria-label="About automation lanes">?</button>
-          <div id="h-lane" class="bubble" popover>The bottom strip of each lane is automation: one value of the layer over time. Pick what it shows here. Double-click the strip to add a point or remove one, and drag a point to move it. Record fills lanes from the knobs and controllers you move while it runs.</div>
-          <span id="laneNote" hidden></span>
-        </div>
-      </div>
-    </main>
-    <aside class="panel" id="panel-sound" role="tabpanel" aria-labelledby="tab-sound" tabindex="-1">
-      <h2>Sound <span id="soundLayer" class="dim"></span></h2>
-      <div class="views" data-tour="sound-views">
-        <span role="tablist" aria-label="Sound views" class="seg">
-          <button type="button" role="tab" data-view="simple" aria-selected="true" title="The preset and the big controls">Simple</button>
-          <button type="button" role="tab" data-view="patch" aria-selected="false" data-tour="patch-view" title="Every module and value of the sound">Patch</button>
-          <button type="button" role="tab" data-view="mod" aria-selected="false" data-tour="mod-view" title="What moves what: the modulation routes">Mod</button>
-        </span>
-        <button type="button" class="help push" popovertarget="h-views" aria-label="About the sound views">?</button>
-        <div id="h-views" class="bubble" popover>Simple is the preset, Tune, the states, the macros and how your voice and other sounds shape this layer. Patch shows every value of the layer's sound, module by module, and lets you add, remove and rewire them. Mod lists the routes that move those values. In Patch, the blue bar under a slider shows how far its routes can move it, and the mark where the sound has it now; pick a source under Modulate with, then press + beside a slider to route it there.</div>
-        <label id="modPickBox" class="field" data-tour="mod-pick" hidden>Modulate with <select id="modPick" aria-label="Source to route: pick one, then press + beside a slider"></select></label>
-      </div>
-      <div class="sound patchview" id="soundPatch" hidden></div>
-      <div class="sound modview" id="soundMod" hidden></div>
-      <div class="sound" id="soundSimple">
-        <fieldset>
-          <legend>Layer</legend>
-          <div class="fields one">
-            <label class="field">Preset <select id="preset" aria-label="Sound preset"></select></label>
-            <div class="field"><span></span><span class="actions">
-              <button type="button" id="savePreset" title="Keep this layer's sound (its patch and this state's values) as one of your presets">Save</button>
-              <button type="button" id="exportPreset" title="Download this layer's sound as a preset file">Export</button>
-              <label class="file-button" title="Load a preset file">Import <input id="importPreset" type="file" accept=".json,application/json" aria-label="Preset file to import"></label>
-            </span></div>
-          </div>
-          <div class="sliders">
-            <label>
-              <span>Level</span>
-              <input id="level" type="range" min="-60" max="12" step="1" value="0" aria-label="Layer level">
-              <output id="levelRead">0 dB</output>
-            </label>
-            <label data-tour="pan">
-              <span>Pan</span>
-              <input id="pan" type="range" min="-100" max="100" step="1" value="0" aria-label="Layer pan, left to right">
-              <output id="panRead">C</output>
-            </label>
-          </div>
-          <div class="fields one"><div class="field"><span></span><span class="actions"><button type="button" id="mute" class="toggle" aria-pressed="false">Mute</button></span></div></div>
-        </fieldset>
-        <fieldset data-tour="tune" id="tuneBox">
-          <legend>Tune <button type="button" class="help" popovertarget="h-tune" aria-label="About Tune">?</button></legend>
-          <div id="h-tune" class="bubble" popover>How a take's recorded pitch is shaped. Pitch snap pulls it to the scale; Speed is how fast it gets there; Vibrato keeps or flattens the wobble; Level evens the take's loudness: 0% keeps it as sung, and toward 100% quiet notes come up and loud ones come down. Slides says how a sung slide moves: Glide follows it, Gliss steps by semitones, Jump goes straight to the next note. A new take fills Root, Scale and the reference; Fill from take does it again.</div>
-          <p class="hint what">How a take’s sung pitch is pulled into tune.</p>
-          <div class="sliders" id="tuneRanges"></div>
-          <div class="fields">
-            <label class="field">Slides
-              <select id="tuneSlides" aria-label="How a sung slide moves">
-                <option value="0">Glide</option>
-                <option value="1">Gliss</option>
-                <option value="2">Jump</option>
-              </select>
-            </label>
-            <label class="field">Octave <input id="tuneOctave" type="number" min="-4" max="4" step="1" value="0" aria-label="Octave shift"></label>
-            <label class="field">Root <select id="tuneRoot" aria-label="Scale root"></select></label>
-            <label class="field">Scale <select id="tuneScale" aria-label="Scale"></select></label>
-          </div>
-          <div class="actions"><button type="button" id="fillTune" title="Set root, scale and the reference from this layer's take">Fill from take</button></div>
-        </fieldset>
-        <fieldset data-tour="states">
-          <legend>States <button type="button" class="help" popovertarget="h-states" aria-label="About states">?</button></legend>
-          <div id="h-states" class="bubble" popover>A state is a full setting of the layer's sound. The preset, the macros and Influence edit the state picked here. Morph markers and Perform's scenes move the layer from one state to another. Up to eight.</div>
-          <p class="hint what">A state is one whole setting of this sound. Make several and move between them.</p>
-          <div class="fields one">
-            <label class="field">Editing <select id="state" aria-label="Sound state"></select></label>
-            <label class="field">Name <input id="stateName" type="text" aria-label="State name" data-tour="state-name"></label>
-          </div>
-          <div class="actions">
-            <button type="button" id="addState">Add</button>
-            <button type="button" id="copyState">Copy</button>
-            <button type="button" id="removeState">Remove</button>
-          </div>
-        </fieldset>
-        <fieldset data-tour="macros">
-          <legend>Macros <button type="button" class="help" popovertarget="h-macros" aria-label="About macros">?</button></legend>
-          <div id="h-macros" class="bubble" popover>Eight named moves on the state you are editing, on top of the preset. The sound follows while you drag; letting go is one undo step.</div>
-          <p class="hint what">Eight big knobs on the state you are editing.</p>
-          <div id="macros" class="sliders"></div>
-        </fieldset>
-        <fieldset data-tour="gestures">
-          <legend>Gestures <button type="button" class="help" popovertarget="h-gestures" aria-label="About gestures">?</button></legend>
-          <div id="h-gestures" class="bubble" popover>How far your voice pushes this layer while it plays live: how loud, how open, how hard, how breathy, and the mouth's shape. On a beat layer, Follow is how far a hit follows the sung shape.</div>
-          <p class="hint what">How far your voice pushes this sound while it plays live.</p>
-          <div id="gestures" class="sliders"></div>
-        </fieldset>
-        <fieldset data-tour="kit" id="kitBox">
-          <legend>Kit slot <button type="button" class="help" popovertarget="h-kit" aria-label="About kit slots">?</button></legend>
-          <div id="h-kit" class="bubble" popover>One hit, from the mic or a file, becomes the picked slot: the match treats it as a decaying sound. Hear slot plays it. Hold Teach and repeat one sound: the next beat take groups its hits with what you taught.</div>
-          <p class="hint what">Turn one hit of your own into a drum of this kit.</p>
-          <div class="fields one">
-            <label class="field">Slot <select id="kitSlot" aria-label="Kit slot"></select></label>
-          </div>
-          <div class="actions">
-            <label class="file-button">From a file <input id="kitFile" type="file" accept="audio/*" aria-label="One hit to match into the slot"></label>
-            <button type="button" id="kitRecord">Record one hit</button>
-            <button type="button" id="kitHear">Hear slot</button>
-            <button type="button" id="teachSlot" data-tour="teach" title="Hold and repeat one sound. The next beat take uses what you taught.">Teach (hold)</button>
-          </div>
-          <p id="kitStatus" class="status" role="status"></p>
-        </fieldset>
-        <fieldset data-tour="influence">
-          <legend>Influence <button type="button" class="help" popovertarget="h-influence" aria-label="About Influence">?</button></legend>
-          <div id="h-influence" class="bubble" popover>Move this state toward a sound: choose a file, or hold Listen and make the sound. The meters show how far each aspect would move. Amount and the aspect boxes decide how much of Tone, Shape, Motion, Grit and Space is used; Commit writes the blend into the state. Saved lists sounds kept on the Influence page. Play source plays the file; Hold note plays this layer at the source's pitch.</div>
-          <p class="hint what">Move this sound toward another sound: a file, or one you make.</p>
-          <div class="actions">
-            <label class="file-button">From a file <input id="infFile" type="file" accept="audio/*" aria-label="Audio file to match"></label>
-            <button type="button" id="listen" title="Hold and make the sound you want this layer to move toward">Listen (hold)</button>
-          </div>
-          <div class="fields one">
-            <div class="field"><label for="savedSource">Saved</label><span class="with-action"><select id="savedSource" aria-label="Sources saved on the Influence page"></select><button type="button" id="useSaved" disabled>Use</button></span></div>
-          </div>
-          <div id="infMeters" class="meters" aria-label="How far each aspect moved"></div>
-          <p id="provisional" class="status" hidden>Motion is provisional. A longer sound settles it.</p>
-          <div class="chips" id="aspects" role="group" aria-label="Aspects to use"></div>
-          <div class="sliders">
-            <label><span>Amount</span><input id="amount" type="range" min="0" max="100" value="0" aria-label="Influence amount"><output id="amountRead">0%</output></label>
-          </div>
-          <div class="fields one"><label class="field check"><span></span><span class="cbx"><input id="useSound" type="checkbox"> Use the sound itself</span></label></div>
-          <div class="actions">
-            <button type="button" id="commit">Commit</button>
-            <button type="button" id="clearInf">Clear</button>
-            <button type="button" id="playSource" data-tour="source">Play source</button>
-            <button type="button" id="holdNote" data-tour="hold-note" title="Hold to play this layer at the source pitch.">Hold note</button>
-          </div>
-          <p id="infStatus" class="status" role="status"></p>
-        </fieldset>
-      </div>
-    </aside>
-    <section class="panel" id="panel-perform" role="tabpanel" aria-labelledby="tab-perform" tabindex="-1" data-tour="perform-view">
-      <h2>Perform <button type="button" class="help" popovertarget="h-perform" aria-label="About Perform">?</button></h2>
-      <div id="h-perform" class="bubble" popover>Play the selected layer. The computer keys A W S E D F T G Y H U J K play an octave from C, and Z and X move the octave; on a beat layer A S D F play the four kit slots. Listen lets the mic drive the layer's sung features while the notes come from the keys or MIDI; Arm makes your voice play it. Record in the transport records what you play here.</div>
-      <div class="sound performview" id="soundPerform"></div>
-    </section>
-  </div>
-  <footer class="statusline">
-    <span id="capStatus" class="msg" role="status"></span>
-    <span id="nextSteps" class="nexts"></span>
-    <span class="right">
-      <span id="engineStatus"></span>
-      <span id="storageStatus"></span>
-    </span>
-  </footer>
+  <span id="tlLive" class="sr" aria-live="polite"></span>
   <div id="tour" class="tour" hidden>
     <div>
       <strong id="tourTitle"></strong>
@@ -444,8 +107,16 @@
         <tr><th scope="row"><kbd>R</kbd></th><td>Record a pass; again to stop</td></tr>
         <tr><th scope="row"><kbd>Esc</kbd></th><td>Stop the song</td></tr>
         <tr><th scope="row"><kbd>Ctrl</kbd>/<kbd>⌘</kbd> <kbd>Z</kbd></th><td>Undo (add <kbd>Shift</kbd> to redo)</td></tr>
-        <tr><th scope="row"><kbd>Alt</kbd> <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></th><td>Track, Sound, Perform</td></tr>
         <tr><th scope="row"><kbd>?</kbd></th><td>This list</td></tr>
+        <tr><th scope="row"><kbd>! PANIC</kbd></th><td>The rail key: silence every note, held key, drone and audition at once</td></tr>
+      </tbody>
+      <tbody>
+        <tr><th scope="rowgroup" colspan="2">Sides and the Worm</th></tr>
+        <tr><th scope="row"><kbd>Alt</kbd> <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></th><td>Main, Patch, Perform</td></tr>
+        <tr><th scope="row"><kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></th><td>Split: show that side beside the one on screen (again to close it). Shift-click a side key does the same.</td></tr>
+        <tr><th scope="row"><kbd>Alt</kbd> <kbd>W</kbd></th><td>Open or close the Worm</td></tr>
+        <tr><th scope="row"><kbd>Ctrl</kbd>/<kbd>⌘</kbd> <kbd>K</kbd></th><td>Open the Worm and type to it</td></tr>
+        <tr><th scope="row">Seam: <kbd>←</kbd> <kbd>→</kbd></th><td>Move the split (<kbd>Shift</kbd> for bigger steps, <kbd>Enter</kbd> or double-click to reset)</td></tr>
       </tbody>
       <tbody>
         <tr><th scope="rowgroup" colspan="2">Pattern grid</th></tr>
@@ -468,6 +139,7 @@
         <tr><th scope="row"><kbd>Z</kbd> / <kbd>X</kbd></th><td>Octave down / up</td></tr>
       </tbody>
     </table>
+    <p class="hint">Typing in a box or in the Worm never plays, captures or stops anything.</p>
     <form method="dialog"><button type="submit">Close</button></form>
   </dialog>
 

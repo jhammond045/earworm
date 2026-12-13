@@ -1,0 +1,1803 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Earworm v2 — Hardware Synth, Modular Patch &amp; The Worm Wireframe</title>
+<style>
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+  html, body { margin: 0; padding: 0; font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+
+  :root {
+    --hw-bg: #050608;
+    --hw-metal: #0c0f14;
+    --hw-face: #080a0e;
+    --hw-well: #040508;
+    --hw-ink: #eef2f6;
+    --hw-silk: #d3dce6;
+    --hw-etch: #263140;
+    --hw-dim: #7f8fa4;
+    /* Red-green colorblind-safe luminous signal palette + distinct shapes/patterns */
+    --hw-amber: #ff9f1c;       /* Audio / Active / Selection */
+    --hw-amber-hi: #ffd166;
+    --hw-amber-dim: #332107;
+    --hw-cyan: #38d9ff;        /* CV / Modulation / Vocal Signals */
+    --hw-cyan-dim: #082733;
+    --hw-violet: #c77dff;      /* Audio-rate PM / The Worm Co-processor */
+    --hw-violet-dim: #241336;
+    --hw-coral: #ff7a59;       /* Rec / Panic / Overload (always paired with symbol) */
+    --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  }
+
+  .stage-outer {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .tour-bar {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--muted-foreground, #8b9bb0);
+  }
+  .tour-pills { display: flex; flex-wrap: wrap; gap: 4px; }
+  .tour-pill {
+    font: 700 10px/1 var(--mono);
+    padding: 5px 8px;
+    border-radius: 4px;
+    border: 1px solid var(--border, #334155);
+    background: var(--secondary, #161d28);
+    color: var(--foreground, #e2e8f0);
+    cursor: pointer;
+  }
+  .tour-pill:hover { border-color: var(--hw-amber); }
+  .tour-pill.active { background: var(--hw-amber-dim); border-color: var(--hw-amber); color: var(--hw-amber-hi); }
+  .tour-pill.worm-pill.active { background: var(--hw-violet-dim); border-color: var(--hw-violet); color: #edd4ff; }
+  .tour-hint { font: 10px/1.2 var(--mono); opacity: 0.85; }
+
+  .scale-box {
+    width: 100%;
+    max-width: 1080px;
+    position: relative;
+    overflow: hidden;
+  }
+  .chassis {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1080px;
+    height: 640px;
+    transform-origin: top left;
+    background:
+      radial-gradient(1100px 260px at 50% 0%, rgba(255,255,255,0.03), transparent 65%),
+      repeating-linear-gradient(90deg, rgba(255,255,255,0.008) 0 1px, transparent 1px 3px),
+      var(--hw-bg);
+    color: var(--hw-ink);
+    border: 2px solid #2f3a4a;
+    border-radius: 12px;
+    display: grid;
+    grid-template-rows: 40px minmax(0, 1fr) 24px;
+    overflow: hidden;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.1);
+  }
+
+  /* ---- TOP CHASSIS RAIL ---- */
+  .rail {
+    background: linear-gradient(180deg, #161c25 0%, #0d1118 100%);
+    border-bottom: 1.5px solid #2d394a;
+    display: flex;
+    align-items: center;
+    padding: 0 8px;
+    gap: 5px;
+    font-family: var(--mono);
+    font-size: 9.5px;
+    overflow: hidden;
+  }
+  .screw {
+    width: 7px; height: 7px; border-radius: 50%;
+    border: 1px solid #4d5d73;
+    background: radial-gradient(circle at 35% 35%, #3f4d61, #0a0d12);
+    flex: none;
+  }
+  .brand {
+    font-weight: 800; letter-spacing: 0.14em; font-size: 11px; color: var(--hw-amber);
+    padding-right: 6px; border-right: 1px solid var(--hw-etch); flex: none;
+  }
+  .oled {
+    background: #030508;
+    border: 1px solid #2d3c50;
+    border-radius: 3px;
+    padding: 3px 6px;
+    color: var(--hw-amber-hi);
+    font: 700 9.5px/1.1 var(--mono);
+    display: inline-flex; align-items: center; gap: 4px;
+    white-space: nowrap; flex: none;
+    box-shadow: inset 0 1px 4px rgba(0,0,0,0.85);
+  }
+  .oled.cyan { color: var(--hw-cyan); }
+  .rail-sep { width: 1px; height: 20px; background: var(--hw-etch); flex: none; }
+
+  .hw-btn {
+    background: linear-gradient(180deg, #1c2430 0%, #121821 100%);
+    border: 1px solid #3c4c62;
+    border-bottom-color: #242f3e;
+    border-radius: 4px;
+    color: var(--hw-ink);
+    font: 700 9px/1 var(--mono);
+    letter-spacing: 0.04em;
+    padding: 5px 6px;
+    cursor: pointer;
+    display: inline-flex; align-items: center; gap: 3px;
+    white-space: nowrap; flex: none;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.08);
+  }
+  .hw-btn:hover { border-color: var(--hw-amber); }
+  .hw-btn:active { transform: translateY(1px); }
+  .hw-btn.on { background: linear-gradient(180deg, #432c0a 0%, #2a1b05 100%); border-color: var(--hw-amber); color: var(--hw-amber-hi); }
+  .hw-btn.cyan-on { background: linear-gradient(180deg, #0d3647 0%, #07222e 100%); border-color: var(--hw-cyan); color: #caf5ff; }
+  .hw-btn.violet-on { background: linear-gradient(180deg, #351a4e 0%, #200f30 100%); border-color: var(--hw-violet); color: #edd3ff; }
+  .hw-btn.rec-on { background: linear-gradient(180deg, #4a1c13 0%, #2f100a 100%); border-color: var(--hw-coral); color: #ffd4c9; }
+  .hw-btn.sm { padding: 3.5px 5.5px; font-size: 8.5px; }
+
+  .led {
+    width: 5.5px; height: 5.5px; border-radius: 50%;
+    border: 1.4px solid currentColor; display: inline-block; flex: none;
+  }
+  .on .led, .cyan-on .led, .violet-on .led, .rec-on .led, .led.lit { background: currentColor; box-shadow: 0 0 6px currentColor; }
+
+  .side-bank { display: inline-flex; gap: 2px; background: #05070a; padding: 2px; border-radius: 4px; border: 1px solid #2b3749; flex: none; }
+  .side-btn {
+    background: transparent; border: 1px solid transparent; color: var(--hw-dim);
+    font: 700 9px/1 var(--mono); letter-spacing: 0.06em; padding: 4px 7px; border-radius: 3px;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;
+  }
+  .side-btn:hover { color: var(--hw-ink); }
+  .side-btn.active { background: var(--hw-amber-dim); border-color: var(--hw-amber); color: var(--hw-amber-hi); }
+  .side-btn.active-r { background: var(--hw-cyan-dim); border-color: var(--hw-cyan); color: #ccf5ff; }
+  .side-tag { font-size: 7.5px; padding: 1px 3px; border-radius: 2px; background: rgba(255,255,255,0.14); }
+  .rail-right { margin-left: auto; display: flex; align-items: center; gap: 4px; flex: none; }
+
+  /* ---- WORKSPACE + NON-OVERLAPPING WORM DOCK ---- */
+  .body-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+    overflow: hidden;
+  }
+  .body-grid.worm-docked { grid-template-columns: minmax(0, 1fr) 292px; }
+
+  .deck {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    overflow: hidden;
+    min-height: 0;
+    min-width: 0;
+  }
+  .deck.dual-main-patch { grid-template-columns: 42% 4px minmax(0, 1fr); }
+  .deck.dual-main-perf { grid-template-columns: 45% 4px minmax(0, 1fr); }
+  .deck.dual-patch-perf { grid-template-columns: 54% 4px minmax(0, 1fr); }
+  .seam {
+    background: linear-gradient(90deg, #040508, #232d3b 50%, #040508);
+    border-left: 1px solid #354458;
+  }
+  .pane {
+    position: relative; overflow: hidden; min-width: 0; min-height: 0;
+    display: flex; flex-direction: column;
+  }
+
+  /* ---- TELEMETRY FOOTER ---- */
+  .telemetry {
+    background: #080b10;
+    border-top: 1px solid #243040;
+    display: flex; align-items: center; padding: 0 9px; gap: 9px;
+    font: 9.5px/1 var(--mono); color: var(--hw-dim);
+  }
+  .klont-dot {
+    width: 11px; height: 11px; border-radius: 50%;
+    background: radial-gradient(circle, var(--hw-amber-hi) 0%, var(--hw-amber) 55%, rgba(56,217,255,0.45) 100%);
+    box-shadow: 0 0 7px rgba(255,159,28,0.6); flex: none;
+  }
+  .tel-status { color: var(--hw-ink); flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tel-chip { color: var(--hw-cyan); border: 1px solid #234657; background: #081c25; padding: 2px 6px; border-radius: 3px; font-size: 8.5px; white-space: nowrap; }
+
+  /* ---- SHARED HARDWARE PRIMITIVES (KNOBS, SEGS, JACKS) ---- */
+  .seg-mini { display: inline-flex; border: 1px solid #344358; border-radius: 3px; overflow: hidden; flex: none; }
+  .seg-mini button {
+    background: #0a0e14; border: 0; border-right: 1px solid #232e3e; color: var(--hw-dim);
+    font: 700 8.5px/1 var(--mono); padding: 3.5px 6px; cursor: pointer; white-space: nowrap;
+  }
+  .seg-mini button:last-child { border-right: 0; }
+  .seg-mini button.on { background: var(--hw-ink); color: #050608; }
+
+  .knob-row { display: flex; align-items: center; justify-content: space-evenly; gap: 4px; }
+  .knob-wrap {
+    display: flex; flex-direction: column; align-items: center; gap: 1.5px;
+    position: relative; cursor: ns-resize;
+  }
+  .knob-lbl { font: 700 8px/1 var(--mono); letter-spacing: 0.04em; color: var(--hw-silk); text-transform: uppercase; white-space: nowrap; }
+  .knob-val { font: 700 8px/1 var(--mono); color: var(--hw-amber-hi); white-space: nowrap; }
+  .own-tag { font-size: 7.5px; color: var(--hw-cyan); margin-left: 2px; }
+
+  /* Patch Jacks */
+  .jack-row { display: flex; align-items: center; justify-content: space-between; gap: 4px; font: 700 8px/1 var(--mono); color: var(--hw-silk); }
+  .jack-item { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+  .jack {
+    width: 12px; height: 12px; border-radius: 50%;
+    border: 1.5px solid var(--hw-ink); background: #050608;
+    position: relative; cursor: pointer; flex: none; z-index: 8;
+    transition: transform 80ms, box-shadow 110ms;
+  }
+  .jack::after { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: transparent; }
+  .jack.mini { width: 9.5px; height: 9.5px; border-width: 1.3px; }
+  .jack.cv-sock { border-radius: 3px; transform: rotate(45deg); }
+  .jack.cv-sock::after { border-radius: 1px; }
+  .jack.pm { border-style: double; border-width: 3px; border-color: var(--hw-violet); }
+  .jack.vowel-bus {
+    width: 18px; height: 11px; border-radius: 2px; border: 1.5px solid var(--hw-cyan);
+    background: repeating-linear-gradient(90deg, var(--hw-cyan) 0 1.5px, #050608 1.5px 3.5px);
+  }
+  .jack.vowel-bus::after { display: none; }
+  .jack.patched-audio { border-color: var(--hw-amber); box-shadow: 0 0 7px var(--hw-amber); }
+  .jack.patched-audio::after { background: var(--hw-amber); }
+  .jack.patched-cv { border-color: var(--hw-cyan); box-shadow: 0 0 7px var(--hw-cyan); }
+  .jack.patched-cv::after { background: var(--hw-cyan); }
+  .jack.patched-pm { border-color: var(--hw-violet); box-shadow: 0 0 8px var(--hw-violet); }
+  .jack.patched-pm::after { background: var(--hw-violet); }
+  .jack.armed-src { border-color: #fff; box-shadow: 0 0 0 2px var(--hw-cyan), 0 0 12px var(--hw-cyan); }
+  .jack.valid-tgt { border-color: var(--hw-cyan); box-shadow: 0 0 0 2px rgba(56,217,255,0.5), 0 0 10px var(--hw-cyan); }
+  .jack.valid-tgt-audio { border-color: var(--hw-amber); box-shadow: 0 0 0 2px rgba(255,159,28,0.55), 0 0 10px var(--hw-amber); }
+
+  /* =========================================================================
+     SIDE 2: PULSAR-23 MODULAR PATCH FACEPLATE (DIRECTIONAL FLOW + VOCAL SIGNATURE)
+     ========================================================================= */
+  .patch-side {
+    background: #040507;
+    flex: 1; display: grid; grid-template-rows: 30px minmax(0, 1fr);
+    overflow: hidden; position: relative;
+  }
+  .patch-bezel {
+    background: #0b0e14; border-bottom: 1px solid #242e3d;
+    display: flex; align-items: center; padding: 0 8px; gap: 5px;
+    font: 9px/1 var(--mono); overflow: hidden;
+  }
+  .cost-bar { width: 46px; height: 8px; border: 1px solid #59697e; border-radius: 2px; background: #040608; overflow: hidden; display: inline-flex; flex: none; }
+  .cost-fill { height: 100%; background: var(--hw-amber); }
+
+  .p23-board {
+    position: relative; padding: 7px;
+    display: grid; grid-template-columns: 186px minmax(0, 1fr) 216px;
+    gap: 6px; overflow: hidden; min-height: 0;
+  }
+  .p23-col { display: flex; flex-direction: column; gap: 6px; min-height: 0; min-width: 0; }
+  .p23-center { display: grid; grid-template-rows: 58% minmax(0, 1fr); gap: 6px; min-height: 0; min-width: 0; }
+  .p23-voice-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: 5px; min-height: 0; }
+  .p23-mods-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; min-height: 0; }
+
+  /* Compact Patch (Dual-Side Split): Banked + Persistent Signal Strip so NOTHING is dropped! */
+  .p23-compact {
+    position: relative; padding: 6px;
+    display: grid; grid-template-rows: 26px minmax(0, 1fr); gap: 5px;
+    min-height: 0; overflow: hidden;
+  }
+  .p23-compact-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: 5px; min-height: 0; }
+
+  /* Silkscreen Module Compartment (Corner Brackets when selected!) */
+  .mod-box {
+    position: relative;
+    border: 1.5px solid var(--hw-silk);
+    border-radius: 10px;
+    background: #06070a;
+    padding: 6px 7px 14px;
+    display: flex; flex-direction: column; justify-content: space-evenly; gap: 3px;
+    min-height: 0; min-width: 0; cursor: pointer;
+  }
+  .mod-box.selected-mod {
+    border-color: var(--hw-amber);
+    box-shadow: inset 0 0 14px rgba(255,159,28,0.14);
+  }
+  .mod-box.selected-mod::before {
+    content: "⌜"; position: absolute; top: 1px; left: 4px; color: var(--hw-amber-hi); font: 700 10px/1 var(--mono);
+  }
+  .mod-box.violet-hl { border-color: var(--hw-violet); box-shadow: inset 0 0 14px rgba(199,125,255,0.16); }
+  .mod-box.vacant { border-style: dashed; border-color: #2b3545; background: #040508; opacity: 0.7; }
+
+  .mod-pill {
+    position: absolute; bottom: -7px; left: 50%; transform: translateX(-50%);
+    background: var(--hw-ink); color: #050608;
+    font: 800 8px/1 var(--mono); letter-spacing: 0.08em;
+    padding: 2px 7px; border-radius: 7px; white-space: nowrap; z-index: 3;
+  }
+  .mod-head {
+    display: flex; align-items: center; justify-content: space-between;
+    font: 700 8px/1 var(--mono); color: var(--hw-dim); gap: 4px;
+  }
+
+  .cv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 6px; margin: 2px 0; }
+  .cv-pin { display: flex; align-items: center; justify-content: space-between; font: 700 8px/1 var(--mono); color: var(--hw-silk); gap: 3px; }
+  .cv-meter { width: 20px; height: 4px; background: #141c26; border-radius: 1px; overflow: hidden; flex: none; }
+  .cv-meter > i { display: block; height: 100%; background: var(--hw-cyan); }
+
+  .spec-bars { display: flex; align-items: flex-end; gap: 2px; height: 16px; padding: 1px 2px; border: 1px solid #263140; border-radius: 3px; background: #030406; }
+  .spec-bars span { flex: 1; background: var(--hw-ink); border-radius: 1px 1px 0 0; opacity: 0.88; }
+
+  /* Pulsar-23 Tactile Touch Pads (TRIG / HOLD / FREEZE) */
+  .touch-pads { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+  .touch-pad {
+    height: 22px; border-radius: 11px;
+    border: 1.5px solid var(--hw-silk);
+    background: radial-gradient(circle at 50% 30%, #1c222d, #07090d);
+    color: var(--hw-ink); font: 800 8px/1 var(--mono); letter-spacing: 0.06em;
+    cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px;
+  }
+  .touch-pad:hover { border-color: var(--hw-amber); }
+  .touch-pad.on { background: radial-gradient(circle at 50% 35%, #5e3b09, #241604); border-color: var(--hw-amber); color: var(--hw-amber-hi); box-shadow: 0 0 10px rgba(255,159,28,0.4); }
+  .touch-pad.cyan-on { background: radial-gradient(circle at 50% 35%, #0e4a61, #061f29); border-color: var(--hw-cyan); color: #d1f7ff; }
+
+  /* Mini Oscilloscope */
+  .scope-oled {
+    height: 30px; background: #020406; border: 1px solid #283a4d; border-radius: 4px;
+    position: relative; overflow: hidden;
+  }
+
+  /* SVG Cable Overlay */
+  .cable-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 6; overflow: visible; }
+  .cable-hit { fill: none; stroke: transparent; stroke-width: 11; pointer-events: stroke; cursor: pointer; }
+  .cable-path { fill: none; stroke-linecap: round; pointer-events: none; }
+  .cable-audio { stroke: var(--hw-amber); stroke-width: 2.5; filter: drop-shadow(0 2px 3px rgba(0,0,0,0.85)); }
+  .cable-cv { stroke: var(--hw-cyan); stroke-width: 2.0; stroke-dasharray: 7 2.5; opacity: 0.9; filter: drop-shadow(0 2px 3px rgba(0,0,0,0.85)); }
+  .cable-pm { stroke: var(--hw-violet); stroke-width: 2.6; stroke-dasharray: 12 2; filter: drop-shadow(0 0 5px rgba(199,125,255,0.6)); }
+  .cable-selected { stroke-width: 3.6 !important; opacity: 1 !important; filter: drop-shadow(0 0 7px currentColor); }
+
+  /* Full-Feature Shaper Panel (lower ~29% of Patch, never overlaps Worm!) */
+  .shaper-drawer {
+    position: absolute; left: 8px; right: 8px; bottom: 8px; height: 156px;
+    background: rgba(7, 10, 15, 0.98);
+    border: 1.5px solid var(--hw-cyan); border-radius: 9px; z-index: 15;
+    display: grid; grid-template-columns: 200px 92px minmax(0, 1fr) 128px;
+    gap: 10px; padding: 10px 12px;
+    box-shadow: 0 -8px 28px rgba(0,0,0,0.85); font-family: var(--mono);
+  }
+  .shaper-drawer.hidden { display: none; }
+  .shaper-curve-box { background: #030508; border: 1px solid #2c4054; border-radius: 5px; overflow: hidden; }
+  .shaper-pill { background: #131b26; border: 1px solid #33455c; border-radius: 3px; padding: 3.5px 6px; color: var(--hw-ink); font: 700 8.5px/1 var(--mono); cursor: pointer; }
+  .shaper-pill.on { background: var(--hw-cyan-dim); border-color: var(--hw-cyan); color: #ccf5ff; }
+
+  /* =========================================================================
+     SIDE 1: MAIN (PHYSICAL HARDWARE WORKSTATION + 16 STEP KEYS + SYNTH PARITY)
+     ========================================================================= */
+  .main-side {
+    background: var(--hw-face);
+    flex: 1; display: grid; grid-template-columns: 186px minmax(0, 1fr) 292px;
+    gap: 7px; padding: 7px; overflow: hidden; min-height: 0;
+  }
+  .pane.compact .main-side { grid-template-columns: 140px minmax(0, 1fr); }
+  .pane.compact .main-sound-bay { display: none; }
+
+  .hw-section {
+    background: #0b0e14;
+    border: 1.5px solid #2b3646;
+    border-radius: 9px;
+    display: flex; flex-direction: column; overflow: hidden; min-height: 0; min-width: 0;
+  }
+  .sec-head {
+    background: #121721; border-bottom: 1px solid #253040;
+    padding: 4px 8px; display: flex; align-items: center; justify-content: space-between;
+    font: 800 8.5px/1 var(--mono); letter-spacing: 0.08em; color: var(--hw-silk);
+  }
+
+  /* 8 Permanent Hardware Layer Slots */
+  .layer-slots { flex: 1; padding: 5px; display: grid; grid-template-rows: repeat(8, minmax(0, 1fr)); gap: 3px; min-height: 0; }
+  .layer-slot {
+    background: #070a0f; border: 1px solid #253040; border-radius: 4px;
+    padding: 0 6px; display: flex; align-items: center; gap: 5px;
+    font: 700 9.5px/1 var(--mono); color: var(--hw-ink); cursor: pointer;
+  }
+  .layer-slot.sel { background: var(--hw-amber-dim); border-color: var(--hw-amber); color: var(--hw-amber-hi); }
+  .layer-slot.blank { border-style: dashed; border-color: #1c2430; color: #435266; background: #05070a; font-weight: 600; }
+  .layer-slot.blank:hover { border-color: #4b5d75; color: var(--hw-dim); }
+  .l-meter { width: 22px; height: 5px; background: #141c26; border-radius: 1px; overflow: hidden; margin-left: auto; flex: none; }
+  .l-meter i { display: block; height: 100%; background: var(--hw-amber); }
+  .mute-mini { font: 800 8px/1 var(--mono); padding: 2px 4px; border-radius: 2px; border: 1px solid #3f4f66; background: #131a24; color: var(--hw-dim); }
+  .mute-mini.on { background: repeating-linear-gradient(135deg, #4b1d14 0 3px, #2b100b 3px 6px); border-color: var(--hw-coral); color: #ffd4c9; }
+
+  /* Horizontal Section Bank above Timeline */
+  .sec-bank {
+    display: flex; align-items: center; gap: 3px; padding: 4px 7px;
+    background: #090c11; border-bottom: 1px solid #222c3b; font: 700 9px/1 var(--mono);
+  }
+  .sec-pad {
+    background: #121822; border: 1px solid #303e52; border-radius: 3px; color: var(--hw-dim);
+    font: 800 9px/1 var(--mono); padding: 4px 8px; cursor: pointer;
+  }
+  .sec-pad.on { background: var(--hw-amber-dim); border-color: var(--hw-amber); color: var(--hw-amber-hi); }
+
+  /* Timeline OLED with Beat Ruler */
+  .track-oled { flex: 1; background: #040609; display: flex; flex-direction: column; overflow: hidden; min-height: 0; }
+  .ruler {
+    height: 16px; background: #090d14; border-bottom: 1px solid #233042;
+    display: grid; grid-template-columns: repeat(8, 1fr);
+    font: 700 8px/16px var(--mono); color: var(--hw-dim); padding-left: 4px;
+  }
+  .tl-lanes { flex: 1; display: flex; flex-direction: column; padding: 5px; gap: 5px; overflow: hidden; min-height: 0; }
+  .tl-lane {
+    flex: 1; background: #0a0e15; border: 1px solid #222e3f; border-radius: 5px;
+    display: grid; grid-template-rows: minmax(0, 1fr) 15px 18px; overflow: hidden; position: relative;
+  }
+  .tl-lane.sel { border-color: var(--hw-amber); background: #0f1520; }
+  .tl-notes { position: relative; background: repeating-linear-gradient(90deg, transparent 0, transparent calc(12.5% - 1px), rgba(255,255,255,0.06) calc(12.5% - 1px), rgba(255,255,255,0.06) 12.5%); }
+  .note-bar { position: absolute; height: 9px; border-radius: 2px; background: var(--hw-amber); box-shadow: 0 0 6px rgba(255,159,28,0.4); }
+  .hit-bar { position: absolute; width: 10px; height: 7px; border-radius: 2px; }
+
+  /* 16 Physical Elektron-style Sequence Step Keys */
+  .step-console {
+    background: #0c1017; border-top: 1.5px solid #2b384a; padding: 5px 7px 6px;
+    display: flex; flex-direction: column; gap: 5px;
+  }
+  .step-keys { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 3px; }
+  .step-key {
+    height: 30px; border-radius: 4px;
+    background: linear-gradient(180deg, #1b222e 0%, #11161f 100%);
+    border: 1px solid #38465c; border-bottom: 2px solid #202938;
+    color: var(--hw-dim); font: 800 8.5px/1 var(--mono);
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+    padding: 3px 0; cursor: pointer;
+  }
+  .step-key.beat-head { border-top-color: #6b7e99; }
+  .step-key.lit { background: linear-gradient(180deg, #432b09 0%, #241704 100%); border-color: var(--hw-amber); color: var(--hw-amber-hi); }
+  .step-key.plock { border-color: var(--hw-cyan); box-shadow: inset 0 0 8px rgba(56,217,255,0.28); }
+  .step-led { width: 10px; height: 3px; border-radius: 1.5px; background: #263142; }
+  .step-key.lit .step-led { background: var(--hw-amber); box-shadow: 0 0 6px var(--hw-amber); }
+  .step-key.plock .step-led { background: var(--hw-cyan); box-shadow: 0 0 6px var(--hw-cyan); }
+
+  /* Main Right Sound Console */
+  .sound-body { flex: 1; padding: 7px; display: flex; flex-direction: column; justify-content: space-between; gap: 5px; min-height: 0; }
+  .state-pads { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
+  .state-pad {
+    background: linear-gradient(180deg, #161d28 0%, #0d121a 100%);
+    border: 1px solid #334257; border-radius: 4px; padding: 5px 2px;
+    font: 700 8.5px/1 var(--mono); color: var(--hw-dim); cursor: pointer; text-align: center;
+  }
+  .state-pad.on { background: var(--hw-amber-dim); border-color: var(--hw-amber); color: var(--hw-amber-hi); }
+  .macro-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 3px; }
+  .blend-row {
+    border-top: 1px solid #243040; padding-top: 5px;
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  }
+
+  /* =========================================================================
+     SIDE 3: PERFORM (PLAYABLE HARDWARE STAGE INSTRUMENT)
+     ========================================================================= */
+  .perform-side {
+    background: var(--hw-face);
+    flex: 1; display: grid; grid-template-rows: 32px minmax(0, 1fr) 156px;
+    gap: 6px; padding: 6px; overflow: hidden; min-height: 0;
+  }
+  .perf-upper { display: grid; grid-template-columns: 224px minmax(0, 1fr) 310px; gap: 6px; min-height: 0; }
+  .pane.compact .perf-upper { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .pane.compact .perf-expr-bay { display: none; }
+
+  .ribbons-wrap { flex: 1; padding: 7px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; min-height: 0; }
+  .ribbon-col { display: flex; flex-direction: column; align-items: center; gap: 4px; font: 700 8px/1 var(--mono); color: var(--hw-silk); }
+  .ribbon-well {
+    flex: 1; width: 100%; background: #040609; border: 1.5px solid #2e3d52; border-radius: 5px;
+    position: relative; cursor: ns-resize; overflow: hidden;
+  }
+  .ribbon-thumb {
+    position: absolute; left: 3px; right: 3px; height: 10px; border-radius: 3px;
+    background: var(--hw-amber); box-shadow: 0 0 8px var(--hw-amber); transform: translateY(-50%);
+  }
+
+  .xy-pad {
+    flex: 1; margin: 6px;
+    background:
+      radial-gradient(circle at center, rgba(56,217,255,0.12), transparent 65%),
+      linear-gradient(90deg, transparent calc(50% - 0.5px), #233143 calc(50% - 0.5px), #233143 calc(50% + 0.5px), transparent calc(50% + 0.5px)),
+      linear-gradient(0deg, transparent calc(50% - 0.5px), #233143 calc(50% - 0.5px), #233143 calc(50% + 0.5px), transparent calc(50% + 0.5px)),
+      #040609;
+    border: 1.5px solid #354961; border-radius: 7px; position: relative; cursor: crosshair;
+  }
+  .xy-dot {
+    position: absolute; width: 18px; height: 18px; border-radius: 50%;
+    border: 2px solid var(--hw-amber-hi); background: rgba(255,159,28,0.45);
+    box-shadow: 0 0 14px var(--hw-amber); transform: translate(-50%, -50%); pointer-events: none;
+  }
+
+  /* Authentic Overlapping Piano Keyboard */
+  .keys-deck {
+    background: #0b0e14; border: 1.5px solid #2b3646; border-radius: 9px;
+    display: grid; grid-template-columns: 78px minmax(0, 1fr); padding: 6px; gap: 6px; overflow: hidden;
+  }
+  .piano-wrap { position: relative; height: 100%; width: 100%; }
+  .white-keys { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; height: 100%; }
+  .w-key {
+    background: linear-gradient(180deg, #dde4ec 0%, #c6d0dc 100%);
+    color: #0b0e14; border: 1.5px solid #59697e; border-bottom: 3px solid #7d8da3;
+    border-radius: 0 0 5px 5px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
+    padding-bottom: 7px; gap: 2px; font: 800 9px/1 var(--mono); cursor: pointer;
+  }
+  .w-key:active { background: var(--hw-amber); border-color: var(--hw-amber-hi); transform: translateY(2px); }
+  .b-key {
+    position: absolute; top: 0; height: 61%; width: 9%;
+    background: linear-gradient(180deg, #1b222e 0%, #07090d 100%);
+    color: var(--hw-ink); border: 1.5px solid #44556d; border-bottom: 4px solid #040507;
+    border-radius: 0 0 4px 4px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
+    padding-bottom: 6px; gap: 2px; font: 700 8px/1 var(--mono); cursor: pointer; z-index: 4;
+    transform: translateX(-50%);
+  }
+  .b-key:active { background: var(--hw-amber); color: #050608; border-color: var(--hw-amber-hi); }
+
+  /* =========================================================================
+     THE WORM — DOCKED HARDWARE ENGINEERING CO-PROCESSOR (NEVER OVERLAPS!)
+     ========================================================================= */
+  .worm-rack {
+    background: #080a10;
+    border-left: 2px solid var(--hw-violet);
+    display: flex; flex-direction: column; overflow: hidden; min-height: 0;
+  }
+  .worm-rack.hidden { display: none; }
+  .worm-head {
+    background: linear-gradient(180deg, #1d122b, #110b19);
+    border-bottom: 1px solid #482d69;
+    padding: 6px 8px; display: flex; align-items: center; justify-content: space-between;
+    font: 800 9.5px/1 var(--mono); color: #edd3ff;
+  }
+  .worm-diag {
+    background: #05070b; border-bottom: 1px solid #242e3f;
+    padding: 4px 8px; font: 8.5px/1.25 var(--mono); color: var(--hw-cyan);
+    display: flex; justify-content: space-between;
+  }
+  .worm-oled {
+    flex: 1; padding: 8px; display: flex; flex-direction: column; gap: 7px;
+    background: #04060a; overflow: hidden; font: 10px/1.35 var(--mono); color: #e2daf0;
+  }
+  .worm-diff {
+    background: #090d14; border: 1px solid #354c61; border-radius: 5px;
+    padding: 6px 7px; font: 8.5px/1.4 var(--mono); color: var(--hw-cyan);
+  }
+  .worm-keys {
+    padding: 6px 8px; border-top: 1px solid #2b233a; background: #0d0a14;
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+  }
+  .worm-cmd {
+    padding: 6px 8px; border-top: 1px solid #283345; background: #07090e;
+    display: flex; gap: 4px;
+  }
+  .worm-cmd input {
+    flex: 1; background: #0d121a; border: 1px solid #37465d; border-radius: 4px;
+    color: var(--hw-ink); font: 9.5px/1 var(--mono); padding: 5px 6px; outline: none;
+  }
+</style>
+</head>
+<body>
+<div class="stage-outer">
+  <div class="tour-bar">
+    <div class="tour-pills">
+      <button class="tour-pill active" data-preset="patch">1. PATCH v2</button>
+      <button class="tour-pill" data-preset="main">2. MAIN v2</button>
+      <button class="tour-pill" data-preset="perform">3. PERFORM v2</button>
+      <button class="tour-pill" data-preset="main+patch">4. MAIN + PATCH</button>
+      <button class="tour-pill" data-preset="patch+perform">5. PATCH + PERFORM</button>
+      <button class="tour-pill worm-pill" id="tourWorm">✦ THE WORM</button>
+    </div>
+    <span class="tour-hint">Drag knobs · Click jacks to patch · Click cyan cables for Shaper · Hit TRIG/HOLD</span>
+  </div>
+
+  <div class="scale-box" id="scaleBox">
+    <div class="chassis" id="chassis">
+      <!-- TOP CHASSIS RAIL -->
+      <header class="rail">
+        <span class="screw"></span>
+        <span class="brand">EARWORM</span>
+        <span class="oled">Neon Hum ▾</span>
+
+        <div class="side-bank" id="sideBank">
+          <button class="side-btn" data-side="main">MAIN</button>
+          <button class="side-btn active" data-side="patch">PATCH</button>
+          <button class="side-btn" data-side="perform">PERFORM</button>
+          <button class="side-btn" id="splitToggle">◫ SPLIT</button>
+        </div>
+
+        <span class="rail-sep"></span>
+        <span class="oled">‹ A · 8 BT ›</span>
+        <span class="oled">96 BPM</span>
+        <span class="oled cyan">1.3</span>
+        <button class="hw-btn on" id="playBtn"><span class="led"></span>▶ PLAY</button>
+        <button class="hw-btn" id="capBtn"><span class="led"></span>◉ CAP</button>
+        <button class="hw-btn" id="recBtn"><span class="led"></span>● REC</button>
+        <button class="hw-btn on"><span class="led"></span>↻</button>
+
+        <div class="rail-right">
+          <button class="hw-btn sm" id="undoBtn" title="Undo">↶</button>
+          <button class="hw-btn sm" title="Redo">↷</button>
+          <button class="hw-btn sm rec-on" id="panicBtn" title="All Notes Off / Panic">! PANIC</button>
+          <button class="hw-btn cyan-on sm"><span class="led"></span>MIC</button>
+          <button class="hw-btn violet-on" id="wormBtn"><span class="led"></span>✦ WORM</button>
+          <button class="hw-btn sm" title="Setup">⚙</button>
+          <span class="screw"></span>
+        </div>
+      </header>
+
+      <!-- BODY: DECK + NON-OVERLAPPING DOCKED WORM RACK -->
+      <div class="body-grid" id="bodyGrid">
+        <div class="deck" id="deck"></div>
+
+        <!-- THE WORM HARDWARE ENGINEERING CO-PROCESSOR -->
+        <aside class="worm-rack hidden" id="wormRack">
+          <div class="worm-head">
+            <span>✦ THE WORM · CO-PROC</span>
+            <div style="display:flex;gap:3px;align-items:center;">
+              <div class="seg-mini">
+                <button class="on" data-wmode="design">DESIGN</button>
+                <button data-wmode="ask">ASK</button>
+                <button data-wmode="direct">DIRECT</button>
+              </div>
+              <button class="hw-btn sm" id="wormClose">×</button>
+            </div>
+          </div>
+          <div class="worm-diag">
+            <span id="wormDiag">L1 Melody · OUT ✓ · 8 VOX</span>
+            <span>KEY: SESSION ●</span>
+          </div>
+          <div class="worm-oled" id="wormOled">
+            <div style="color:var(--hw-dim);font-size:9px;">STAGED TRANSACTION ENGINE · MODE: <strong style="color:var(--hw-violet)" id="wModeLbl">DESIGN</strong></div>
+            <div id="wormMsg">Ready on <strong>Layer 1 (Melody)</strong>. Staged edits compile &amp; audition before committing in one atomic batch.<br><br><span style="color:var(--hw-amber-hi)">Quick recipes:</span></div>
+            <div style="display:flex;flex-direction:column;gap:4px;">
+              <button class="hw-btn sm violet-on" data-worm-act="intensity" style="justify-content:flex-start;">▸ Patch Sung Intensity → Filter Cutoff</button>
+              <button class="hw-btn sm violet-on" data-worm-act="fm" style="justify-content:flex-start;">▸ Add OSC 2 (Saw PM) + Mutate Fold</button>
+              <button class="hw-btn sm violet-on" data-worm-act="ghost" style="justify-content:flex-start;">▸ Load "Ghost Choir" Vocal Recipe</button>
+            </div>
+            <div class="worm-diff" id="wormDiff" style="display:none;"></div>
+          </div>
+          <div class="worm-keys">
+            <button class="hw-btn sm cyan-on" id="wHear">▶ HEAR</button>
+            <button class="hw-btn sm" id="wCompare">A/B</button>
+            <button class="hw-btn sm on" id="wApply">✓ APPLY</button>
+            <button class="hw-btn sm" id="wUndo">↶ UNDO</button>
+            <button class="hw-btn sm" id="wShow">⌖ SHOW</button>
+            <button class="hw-btn sm rec-on" id="wStop">■ STOP</button>
+          </div>
+          <div class="worm-cmd">
+            <input type="text" id="wormInput" placeholder="Describe sound, route, or ask…">
+            <button class="hw-btn violet-on sm" id="wormRun">RUN</button>
+          </div>
+        </aside>
+      </div>
+
+      <!-- TELEMETRY STRIP -->
+      <footer class="telemetry">
+        <span class="klont-dot"></span>
+        <span>L1: <strong style="color:var(--hw-amber-hi)">Melody · Base</strong></span>
+        <span class="tel-status" id="telStatus">PATCH v2 · SIGNAL mode (Audio=Amber solid, CV=Cyan dashed, PM=Violet double) · Select any module to focus its CV cables.</span>
+        <span class="tel-chip" id="voiceChip">COST 91% · 8 VOX</span>
+        <span style="color:var(--hw-cyan)">◆ STORED · ∿ MOD</span>
+      </footer>
+    </div>
+  </div>
+</div>
+
+<script>
+const state = {
+  sides: ['patch'],
+  wormOpen: false,
+  wormMode: 'design',
+  selectedMod: 'filter1',
+  cableMode: 'signal', // 'signal' | 'all' | 'audio' | 'cv' | 'hide'
+  showMacrosCables: false,
+  cvScope: 'voice',    // 'voice' | 'layer'
+  vowelFreeze: 'off',  // 'off' | 'A' | 'B'
+  droneHold: false,
+  voiceMode: 'POLY',
+  compactPatchBank: 'voice', // 'voice' | 'mods' | 'cv' | 'fx'
+  selectedRouteId: null,
+  armedJack: null,
+  osc2Added: false,
+  abSnapshot: null,
+  abActive: false,
+  undoStack: [],
+  // Main state
+  activeLayer: 0,
+  activeSection: 0,
+  activeState: 0,
+  mainStepMode: 'pattern', // 'pattern' | 'feel' | 'meter' | 'morph' | 'plock' | 'auto'
+  mainSoundTab: 'macros',  // 'macros' | 'synth' | 'tune' | 'infl' | 'kit'
+  stepsLit: [1,0,0,0, 1,0,1,0, 1,0,0,1, 0,0,1,0],
+  stepsPlock: [0,0,0,0, 0,0,1,0, 0,0,0,0, 0,0,1,0],
+  // Perform state
+  listen: true,
+  perfKeyMode: 'keys', // 'keys' | 'iso'
+  xyMode: 'free',      // 'free' | 'spring' | 'latch'
+  xy: { x: 0.62, y: 0.42 },
+  pitchRibbon: 0.5,
+  modRibbon: 0.64,
+  pressRibbon: 0.22,
+  // Unified 1:1 Parameters
+  params: {
+    'macro.bright': 0.58, 'macro.body': 0.52, 'macro.wobble': 0.34, 'macro.grit': 0.28,
+    'macro.space': 0.44, 'macro.punch': 0.50, 'macro.air': 0.30, 'macro.length': 0.60,
+    'gest.loud': 1.0, 'gest.open': 0.55, 'gest.hard': 0.60, 'gest.breath': 0.40, 'gest.mouth': 0.85,
+    'partials1.level': 0.86, 'partials1.tilt': 0.48,
+    'amp1.gain': 0.72, 'click1.start': 0.22, 'click1.colour': 0.55,
+    'clang1.amount': 0.18, 'clang1.ratio': 0.44,
+    'fold1.amount': 0.32, 'fold1.bias': 0.50,
+    'comb1.amount': 0.14, 'comb1.decay': 0.42,
+    'filter1.cutoff': 0.62, 'filter1.res': 0.36,
+    'osc2.wave': 0.67, 'osc2.pm': 0.48,
+    'env1.attack': 0.12, 'env1.decay': 0.45, 'env1.release': 0.38,
+    'lfo1.rate': 0.44, 'lfo1.wave': 0.0, 'shaos.rate': 0.52, 'shaos.lock': 0.75,
+    'crush1.bits': 0.88, 'tape1.amount': 0.24,
+    'delay1.time': 0.46, 'delay1.feedback': 0.38, 'delay1.mix': 0.30,
+    'reverb1.size': 0.58, 'reverb1.mix': 0.36,
+    'input.mix': 0.35, 'layer.level': 0.78, 'layer.pan': 0.50, 'width': 0.58
+  },
+  cables: [
+    { id: 'a1', kind: 'audio', from: 'partials1.out', to: 'amp1.in', mod: 'amp1' },
+    { id: 'a2', kind: 'audio', from: 'amp1.out', to: 'clang1.in', mod: 'clang1' },
+    { id: 'a3', kind: 'audio', from: 'click1.out', to: 'clang1.in', mod: 'clang1' },
+    { id: 'a4', kind: 'audio', from: 'clang1.out', to: 'fold1.in', mod: 'fold1' },
+    { id: 'a5', kind: 'audio', from: 'fold1.out', to: 'comb1.in', mod: 'comb1' },
+    { id: 'a6', kind: 'audio', from: 'comb1.out', to: 'filter1.in', mod: 'filter1' },
+    { id: 'a7', kind: 'audio', from: 'filter1.out', to: 'voice.out', mod: 'filter1' },
+    { id: 'r1', kind: 'cv', from: 'env1.out', to: 'mod:amp1.gain', mod: 'amp1', label: 'ENV 1 → AMP GAIN', amount: 1.0, bend: 0.0, rise: 0, fall: 0, pol: 'DN', mode: 'SCALE', latch: false, bypass: false },
+    { id: 'r2', kind: 'cv', from: 'cv.open', to: 'mod:filter1.cutoff', mod: 'filter1', label: 'SUNG OPENNESS → FILTER CUTOFF', amount: 0.35, bend: 0.22, rise: 8, fall: 120, pol: 'UP', mode: 'ADD', latch: false, bypass: false },
+    { id: 'r3', kind: 'cv', from: 'cv.hard', to: 'mod:env1.attack', mod: 'env1', label: 'SUNG HARDNESS → ENV1 ATT', amount: -0.30, bend: -0.15, rise: 0, fall: 0, pol: 'UP', mode: 'ADD', latch: true, bypass: false },
+    { id: 'r4', kind: 'cv', from: 'lfo1.out', to: 'mod:filter1.cutoff', mod: 'filter1', label: 'LFO 1 (1/8 SYNC) → FILTER CUTOFF', amount: 0.28, bend: 0.0, rise: 0, fall: 0, pol: '±', mode: 'ADD', latch: false, bypass: false },
+    { id: 'r5', kind: 'cv', from: 'shaos.out', to: 'mod:comb1.decay', mod: 'comb1', label: 'SHAOS S&H → COMB DECAY', amount: 0.40, bend: 0.0, rise: 0, fall: 40, pol: 'UP', mode: 'ADD', latch: false, bypass: false },
+    { id: 'r6', kind: 'cv', from: 'cv.vol', to: 'mod:delay1.mix', mod: 'delay1', label: 'SUNG VOL → DELAY MIX', amount: 0.42, bend: 0.10, rise: 12, fall: 260, pol: 'UP', mode: 'ADD', latch: false, bypass: false },
+    { id: 'm1', kind: 'cv', macro: true, from: 'mac.bright', to: 'mod:filter1.cutoff', mod: 'filter1', label: 'MACRO BRIGHT → FILTER CUTOFF', amount: 0.40, bend: 0, rise: 0, fall: 0, pol: '±', mode: 'ADD', latch: false, bypass: false },
+    { id: 'm2', kind: 'cv', macro: true, from: 'mac.grit', to: 'mod:fold1.amount', mod: 'fold1', label: 'MACRO GRIT → FOLD DRV', amount: 0.50, bend: 0, rise: 0, fall: 0, pol: '±', mode: 'ADD', latch: false, bypass: false }
+  ]
+};
+
+function fmtParam(key, v) {
+  if (key.includes('cutoff')) return Math.round(20 * Math.pow(1000, v)) + 'Hz';
+  if (key.includes('attack') || key.includes('decay') || key.includes('release')) return Math.round(5 + v * 900) + 'ms';
+  if (key.includes('rate')) return v > 0.5 ? '1/8' : (0.2 + v * 10).toFixed(1) + 'Hz';
+  if (key.includes('bits')) return Math.round(2 + v * 14) + 'b';
+  if (key === 'input.mix') return `${Math.round(v*100)}V/${Math.round((1-v)*100)}S`;
+  if (key === 'layer.level') return Math.round(-48 + v * 60) + 'dB';
+  if (key === 'layer.pan') return Math.abs(v - 0.5) < 0.04 ? 'C' : (v < 0.5 ? 'L' + Math.round((0.5 - v) * 200) : 'R' + Math.round((v - 0.5) * 200));
+  return Math.round(v * 100) + '%';
+}
+
+// 3-Tier Knurled Hardware Knob SVG (Hero 46-52px, Standard 34-38px, Trim 24-28px)
+function knobSVG(key, label, size = 36, hasModJack = false, showVal = true, ownGlyph = '') {
+  const v = state.params[key] ?? 0.5;
+  const r = size / 2;
+  const startA = -225 * Math.PI / 180, endA = 45 * Math.PI / 180;
+  const angle = startA + v * (endA - startA);
+  const modCount = state.cables.filter(c => c.to === 'mod:' + key && !c.macro).length;
+  const hasMacro = state.cables.some(c => c.macro && c.to === 'mod:' + key);
+
+  const pt = (a, rad) => [r + Math.cos(a) * rad, r + Math.sin(a) * rad];
+  const [px, py] = pt(angle, r - 6);
+  const [ix, iy] = pt(angle, r - Math.max(10, r * 0.62));
+
+  const arcPath = (v0, v1, rad) => {
+    const a0 = startA + Math.max(0, Math.min(1, v0)) * (endA - startA);
+    const a1 = startA + Math.max(0, Math.min(1, v1)) * (endA - startA);
+    const [x0, y0] = pt(a0, rad), [x1, y1] = pt(a1, rad);
+    return `M ${x0.toFixed(1)} ${y0.toFixed(1)} A ${rad} ${rad} 0 ${Math.abs(a1 - a0) > Math.PI ? 1 : 0} ${a1 >= a0 ? 1 : 0} ${x1.toFixed(1)} ${y1.toFixed(1)}`;
+  };
+
+  const modReach = modCount ? Math.min(1, v + 0.22) : v;
+  const [mx, my] = pt(startA + Math.min(1, v + 0.11) * (endA - startA), r - 2);
+  const modPinHtml = hasModJack
+    ? `<span class="jack mini cv-sock ${modCount ? 'patched-cv' : ''}" data-jack="mod:${key}" data-jkind="cv" data-jdir="in" title="CV Mod In: ${key} (${modCount} routes)" style="margin-bottom:2px;"></span>`
+    : '';
+
+  return `
+    <div class="knob-wrap" data-knob="${key}" title="Drag vertically · ${label} (${fmtParam(key, v)})">
+      ${modPinHtml}
+      <svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
+        <defs>
+          <radialGradient id="cap_${size}" cx="38%" cy="32%" r="68%">
+            <stop offset="0%" stop-color="#273140"/><stop offset="60%" stop-color="#0d1118"/><stop offset="100%" stop-color="#050608"/>
+          </radialGradient>
+        </defs>
+        <path d="${arcPath(0, 1, r - 2)}" fill="none" stroke="#253042" stroke-width="2.2" stroke-linecap="round"/>
+        <path d="${arcPath(0, v, r - 2)}" fill="none" stroke="#eef2f6" stroke-width="2.2" stroke-linecap="round"/>
+        ${modCount ? `<path d="${arcPath(v, modReach, r - 2)}" fill="none" stroke="#38d9ff" stroke-width="2.5" stroke-linecap="round"/>` : ''}
+        ${modCount ? `<circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="2.2" fill="#38d9ff"/>` : ''}
+        <circle cx="${r}" cy="${r}" r="${r - 5.2}" fill="url(#cap_${size})" stroke="#dce3ec" stroke-width="1.35" stroke-dasharray="3.5 1.7"/>
+        <circle cx="${r}" cy="${r}" r="${Math.max(4, r - 8.8)}" fill="#07090d" stroke="#5c6c82" stroke-width="0.8"/>
+        <line x1="${ix.toFixed(1)}" y1="${iy.toFixed(1)}" x2="${px.toFixed(1)}" y2="${py.toFixed(1)}" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round"/>
+        ${modCount && state.cableMode==='signal' ? `<text x="2" y="8" fill="#38d9ff" font-family="monospace" font-size="7.5" font-weight="800">∿${modCount}</text>` : ''}
+        ${hasMacro && !state.showMacrosCables ? `<text x="${size - 7}" y="8" fill="#ff9f1c" font-family="monospace" font-size="7.5" font-weight="800">M</text>` : ''}
+      </svg>
+      <span class="knob-lbl">${label}${ownGlyph ? `<span class="own-tag">${ownGlyph}</span>` : ''}</span>
+      ${showVal ? `<span class="knob-val">${fmtParam(key, v)}</span>` : ''}
+    </div>
+  `;
+}
+
+// Live Mini-Oscilloscope waveform reactive to cutoff, fold & FM!
+function scopeSVG() {
+  const cut = state.params['filter1.cutoff'];
+  const fold = state.params['fold1.amount'];
+  const fm = state.osc2Added ? state.params['osc2.pm'] : 0;
+  let pts = [];
+  for (let x = 0; x <= 180; x += 3) {
+    const t = (x / 180) * Math.PI * 4;
+    let y = Math.sin(t + Math.sin(t * 2.5) * fm * 2.2) + Math.sin(t * 3) * (cut * 0.35);
+    y = Math.sin(y * (1 + fold * 2.4));
+    pts.push(`${x},${(15 - y * 10.5).toFixed(1)}`);
+  }
+  return `
+    <div class="scope-oled" title="Live Voice Oscilloscope (reacts to Cutoff, Fold &amp; FM)">
+      <svg width="100%" height="100%" viewBox="0 0 180 30" preserveAspectRatio="none">
+        <line x1="0" y1="15" x2="180" y2="15" stroke="#182330" stroke-width="1"/>
+        <polyline points="${pts.join(' ')}" fill="none" stroke="${state.droneHold ? '#ff9f1c' : '#38d9ff'}" stroke-width="1.6"/>
+      </svg>
+    </div>
+  `;
+}
+
+// =============================================================================
+// SIDE 2: PATCH v2 (PULSAR-23 DIRECTIONAL FLOW + VOCAL SIGNATURE + COMPACT BANKS)
+// =============================================================================
+function renderPatchSide(compact) {
+  const isPatched = (jackId) => {
+    const c = state.cables.find(x => (x.from === jackId || x.to === jackId) && (!x.macro || state.showMacrosCables));
+    return c ? (c.kind === 'audio' ? 'patched-audio' : c.kind === 'pm' ? 'patched-pm' : 'patched-cv') : '';
+  };
+  const jack = (id, kind, dir, extra = '') => {
+    const pcls = isPatched(id);
+    const armed = state.armedJack && state.armedJack.id === id ? 'armed-src' : '';
+    const shapeCls = kind === 'cv' && !extra.includes('vowel-bus') ? 'cv-sock' : '';
+    let valid = '';
+    if (state.armedJack && state.armedJack.dir !== dir) {
+      if (state.armedJack.kind === 'audio' && (kind === 'audio' || kind === 'pm')) valid = 'valid-tgt-audio';
+      if (state.armedJack.kind === 'cv' && kind === 'cv') valid = 'valid-tgt';
+    }
+    return `<span class="jack ${shapeCls} ${pcls} ${armed} ${valid} ${extra}" data-jack="${id}" data-jkind="${kind}" data-jdir="${dir}" title="${id} (${kind.toUpperCase()} ${dir.toUpperCase()})"></span>`;
+  };
+
+  const selCls = (id) => state.selectedMod === id ? 'selected-mod' : '';
+  const selectedRoute = state.cables.find(c => c.id === state.selectedRouteId);
+  const voiceCount = state.osc2Added ? 7 : 8;
+  const cpuPct = state.osc2Added ? 96 : 91;
+
+  // Compact Banked Patch when in Dual-Side Split (NEVER drops VOICE OUT or PITCH!)
+  if (compact) {
+    const b = state.compactPatchBank;
+    let cardsHtml = '';
+    if (b === 'voice') {
+      cardsHtml = `
+        <div class="mod-box ${selCls('partials1')}" data-selmod="partials1">
+          <div class="spec-bars">${[75,92,68,84,56,42,66,48,32,26].map(h=>`<span style="height:${h}%"></span>`).join('')}</div>
+          <div class="knob-row">${knobSVG('partials1.level','LVL',30,true,false)}${knobSVG('partials1.tilt','TILT',30,true,false)}</div>
+          <div class="jack-row"><span style="color:var(--hw-dim)">SRC</span><span class="jack-item">OUT ${jack('partials1.out','audio','out')} ▸</span></div>
+          <span class="mod-pill">PARTIALS 1</span>
+        </div>
+        <div class="mod-box ${selCls('amp1')}" data-selmod="amp1">
+          <div class="jack-row"><span class="jack-item">▸ ${jack('amp1.in','audio','in')} IN</span><span class="jack-item">OUT ${jack('amp1.out','audio','out')} ▸</span></div>
+          <div class="knob-row">${knobSVG('amp1.gain','GAIN',38,true,true)}</div>
+          <span class="mod-pill">AMP 1</span>
+        </div>
+        <div class="mod-box ${selCls('fold1')}" data-selmod="fold1">
+          <div class="jack-row"><span class="jack-item">▸ ${jack('fold1.in','audio','in')} IN</span><span class="jack-item">OUT ${jack('fold1.out','audio','out')} ▸</span></div>
+          <div class="knob-row">${knobSVG('fold1.amount','DRV',32,true,false)}${knobSVG('fold1.bias','BIAS',32,true,false)}</div>
+          <span class="mod-pill">FOLD 1</span>
+        </div>
+        <div class="mod-box ${selCls('comb1')}" data-selmod="comb1">
+          <div class="jack-row"><span class="jack-item">▸ ${jack('comb1.in','audio','in')} IN</span><span class="jack-item">OUT ${jack('comb1.out','audio','out')} ▸</span></div>
+          <div class="knob-row">${knobSVG('comb1.amount','MIX',32,true,false)}${knobSVG('comb1.decay','DEC',32,true,false)}</div>
+          <span class="mod-pill">COMB 1</span>
+        </div>
+        <div class="mod-box ${selCls('filter1')}" data-selmod="filter1">
+          <div class="jack-row"><span class="jack-item">▸ ${jack('filter1.in','audio','in')} IN</span><span class="jack-item">OUT ${jack('filter1.out','audio','out')} ▸</span></div>
+          <div class="knob-row">${knobSVG('filter1.cutoff','CUTOFF',44,true,true)}${knobSVG('filter1.res','RES',30,true,false)}</div>
+          <span class="mod-pill">FILTER 1</span>
+        </div>
+        <div class="mod-box" style="border-color:var(--hw-amber);">
+          <div class="jack-row"><span class="jack-item">▸ ${jack('voice.out','audio','in')} OUT</span><span class="jack-item">▸ ${jack('mod:pitch','cv','in','mini')} PIT</span></div>
+          ${scopeSVG()}
+          <div class="touch-pads">
+            <button class="touch-pad" id="trigPad">TRIG</button>
+            <button class="touch-pad ${state.droneHold?'on':''}" id="holdPad">HOLD</button>
+          </div>
+          <span class="mod-pill" style="background:var(--hw-amber);color:#050608;">VOICE OUT</span>
+        </div>`;
+    } else if (b === 'cv') {
+      cardsHtml = `
+        <div class="mod-box" style="grid-column:span 2;grid-row:span 2;">
+          <div class="mod-head"><span>SUNG FEATURES (${state.cvScope.toUpperCase()})</span><button class="hw-btn sm cyan-on" id="learnRangeBtn">LEARN RANGE</button></div>
+          <div class="cv-grid" style="gap:10px 14px;">
+            <div class="cv-pin"><span>PITCH</span><span class="cv-meter"><i style="width:62%"></i></span>${jack('cv.pitch','cv','out')}</div>
+            <div class="cv-pin"><span>VOLUME</span><span class="cv-meter"><i style="width:78%"></i></span>${jack('cv.vol','cv','out')}</div>
+            <div class="cv-pin"><span>INTENSITY</span><span class="cv-meter"><i style="width:54%"></i></span>${jack('cv.intens','cv','out')}</div>
+            <div class="cv-pin"><span>OPENNESS</span><span class="cv-meter"><i style="width:68%"></i></span>${jack('cv.open','cv','out')}</div>
+            <div class="cv-pin"><span>BREATH</span><span class="cv-meter"><i style="width:34%"></i></span>${jack('cv.breath','cv','out')}</div>
+            <div class="cv-pin"><span>HARDNESS</span><span class="cv-meter"><i style="width:45%"></i></span>${jack('cv.hard','cv','out')}</div>
+            <div class="cv-pin"><span>ONSET</span><span class="cv-meter"><i style="width:18%"></i></span>${jack('cv.onset','cv','out')}</div>
+            <div class="cv-pin"><span>VOWEL 16B</span>${jack('cv.vowel','cv','out','vowel-bus')}</div>
+          </div>
+          <div class="touch-pads">
+            <button class="touch-pad ${state.vowelFreeze==='A'?'cyan-on':''}" data-vfrz="A">FREEZE A (AH)</button>
+            <button class="touch-pad ${state.vowelFreeze==='B'?'cyan-on':''}" data-vfrz="B">FREEZE B (EE)</button>
+          </div>
+          <span class="mod-pill">SUNG CV</span>
+        </div>
+        <div class="mod-box" style="grid-row:span 2;">
+          <div class="knob-row" style="flex-direction:column;gap:8px;">
+            ${knobSVG('macro.bright','BRIGHT',34,false,true)}
+            ${knobSVG('macro.grit','GRIT',34,false,true)}
+            ${knobSVG('macro.space','SPACE',34,false,true)}
+          </div>
+          <span class="mod-pill">MACROS</span>
+        </div>`;
+    } else if (b === 'mods') {
+      cardsHtml = `
+        <div class="mod-box" style="grid-row:span 2;"><div class="mod-head"><span>ADSR</span>${jack('env1.out','cv','out')}</div><div class="knob-row">${knobSVG('env1.attack','ATT',36,true,true)}${knobSVG('env1.decay','DEC',36,false,true)}</div><div class="knob-row">${knobSVG('env1.release','REL',36,false,true)}</div><span class="mod-pill">ENV 1</span></div>
+        <div class="mod-box" style="grid-row:span 2;"><div class="mod-head"><span>SYNC 1/8</span>${jack('lfo1.out','cv','out')}</div><div class="knob-row">${knobSVG('lfo1.rate','RATE',40,true,true)}</div><div class="knob-row">${knobSVG('lfo1.wave','WAVE',34,false,true)}</div><span class="mod-pill">LFO 1</span></div>
+        <div class="mod-box" style="grid-row:span 2;"><div class="mod-head"><span>S&amp;H / CLK</span>${jack('shaos.out','cv','out')}</div><div class="knob-row">${knobSVG('shaos.rate','CLK',38,true,true)}</div><div class="knob-row">${knobSVG('shaos.lock','LOCK',34,false,true)}</div><span class="mod-pill">SHAOS</span></div>`;
+    } else {
+      cardsHtml = `
+        <div class="mod-box"><div class="knob-row">${knobSVG('crush1.bits','BITS',34,true,true)}${knobSVG('tape1.amount','TAPE',34,true,true)}</div><span class="mod-pill">CRUSH / TAPE</span></div>
+        <div class="mod-box"><div class="knob-row">${knobSVG('delay1.time','TIME',34,true,true)}${knobSVG('delay1.mix','MIX',34,true,true)}</div><span class="mod-pill">DELAY 1</span></div>
+        <div class="mod-box"><div class="knob-row">${knobSVG('reverb1.size','SIZE',34,true,true)}${knobSVG('reverb1.mix','MIX',34,true,true)}</div><span class="mod-pill">REVERB 1</span></div>
+        <div class="mod-box" style="grid-column:span 3;border-color:var(--hw-amber);">
+          <div class="knob-row">${knobSVG('input.mix','VOICE ◄─► SYNTH',48,true,true)}${knobSVG('layer.level','OUTPUT',38,false,true)}${knobSVG('width','WIDTH',34,true,true)}</div>
+          <span class="mod-pill" style="background:var(--hw-amber);color:#050608;">VOICE / SYNTH OUTPUT</span>
+        </div>`;
+    }
+    return `
+      <div class="patch-side">
+        <div class="patch-bezel">
+          <div class="seg-mini">
+            ${[['voice','VOICE+OUT'],['cv','SUNG CV'],['mods','MODS'],['fx','FX+MIX']].map(([k,l])=>`<button class="${b===k?'on':''}" data-cpbank="${k}">${l}</button>`).join('')}
+          </div>
+          <button class="hw-btn sm" id="mutateBtn">✦ MUTATE</button>
+          <span style="margin-left:auto;color:var(--hw-amber-hi)">${voiceCount} VOX</span>
+        </div>
+        <div class="p23-compact" data-board="1">
+          <svg class="cable-svg" data-cablesvg="1"></svg>
+          <div style="display:flex;align-items:center;justify-content:space-between;background:#0a0e14;border:1px solid #243040;border-radius:4px;padding:0 7px;font:8px/1 var(--mono);color:var(--hw-dim);">
+            <span>CHAIN: PARTIALS1 → AMP1 → CLANG1 → FOLD1 → COMB1 → <strong style="color:var(--hw-amber-hi)">FILTER1</strong> → OUT</span>
+            <span style="color:var(--hw-cyan)">EDGE CV: 5 ACTIVE</span>
+          </div>
+          <div class="p23-compact-grid">${cardsHtml}</div>
+        </div>
+      </div>`;
+  }
+
+  // FULL-WIDTH PULSAR-23 FACEPLATE
+  return `
+    <div class="patch-side">
+      <div class="patch-bezel">
+        <button class="hw-btn sm" id="addOscBtn">${state.osc2Added ? '✓ OSC 2' : '+ OSC 2'}</button>
+        <button class="hw-btn sm">+ MOD ▾</button>
+        <button class="hw-btn sm">+ FX ▾</button>
+        <button class="hw-btn sm" id="voiceModeBtn">${state.voiceMode}</button>
+        <span class="rail-sep" style="height:15px"></span>
+        <button class="hw-btn sm violet-on" id="mutateBtn">✦ MUTATE</button>
+        <button class="hw-btn sm ${state.abActive?'cyan-on':''}" id="abBtn">A/B</button>
+        <span class="rail-sep" style="height:15px"></span>
+        <span class="cost-bar"><span class="cost-fill" style="width:${cpuPct}%"></span></span>
+        <span style="color:var(--hw-amber-hi)">${cpuPct}%·${voiceCount}V</span>
+        <div style="margin-left:auto;display:flex;align-items:center;gap:4px;">
+          <div class="seg-mini">
+            ${['signal','all','audio','cv','hide'].map(m => `<button class="${state.cableMode===m?'on':''}" data-cmode="${m}">${m.toUpperCase()}</button>`).join('')}
+          </div>
+          <button class="hw-btn sm ${state.showMacrosCables ? 'on' : ''}" id="macroCablesBtn"><span class="led"></span>MAC</button>
+        </div>
+      </div>
+
+      <div class="p23-board" data-board="1">
+        <svg class="cable-svg" data-cablesvg="1"></svg>
+
+        <!-- ZONE A: VOCAL SIGNATURE & MACROS (LEFT) -->
+        <div class="p23-col">
+          <div class="mod-box" style="flex:1.45">
+            <div class="mod-head">
+              <div class="seg-mini">
+                <button class="${state.cvScope==='voice'?'on':''}" data-cvscope="voice">VOX</button>
+                <button class="${state.cvScope==='layer'?'on':''}" data-cvscope="layer">LAY</button>
+              </div>
+              <button class="hw-btn sm ${state.listen?'cyan-on':''}" id="patchListen" style="padding:2px 5px;font-size:7.5px;"><span class="led"></span>LSTN</button>
+              <button class="hw-btn sm" id="learnRangeBtn" style="padding:2px 4px;font-size:7.5px;">LRN</button>
+            </div>
+            <div class="cv-grid">
+              <div class="cv-pin"><span>PITCH</span><span class="cv-meter"><i style="width:62%"></i></span>${jack('cv.pitch','cv','out')}</div>
+              <div class="cv-pin"><span>VOL</span><span class="cv-meter"><i style="width:78%"></i></span>${jack('cv.vol','cv','out')}</div>
+              <div class="cv-pin"><span>INTENS</span><span class="cv-meter"><i style="width:54%"></i></span>${jack('cv.intens','cv','out')}</div>
+              <div class="cv-pin"><span>OPEN</span><span class="cv-meter"><i style="width:68%"></i></span>${jack('cv.open','cv','out')}</div>
+              <div class="cv-pin"><span>BREATH</span><span class="cv-meter"><i style="width:31%"></i></span>${jack('cv.breath','cv','out')}</div>
+              <div class="cv-pin"><span>HARD</span><span class="cv-meter"><i style="width:45%"></i></span>${jack('cv.hard','cv','out')}</div>
+              <div class="cv-pin"><span>ONSET</span><span class="cv-meter"><i style="width:15%"></i></span>${jack('cv.onset','cv','out')}</div>
+              <div class="cv-pin"><span style="color:var(--hw-cyan)">VOWEL</span>${jack('cv.vowel','cv','out','vowel-bus')}</div>
+            </div>
+            <div class="touch-pads">
+              <button class="touch-pad ${state.vowelFreeze==='A'?'cyan-on':''}" data-vfrz="A" style="height:18px;font-size:7.5px;">FRZ A</button>
+              <button class="touch-pad ${state.vowelFreeze==='B'?'cyan-on':''}" data-vfrz="B" style="height:18px;font-size:7.5px;">FRZ B</button>
+            </div>
+            <span class="mod-pill">SUNG CV</span>
+          </div>
+
+          <div class="mod-box" style="flex:0.95">
+            <div class="knob-row">
+              ${knobSVG('macro.bright','BRT',26,false,false)}
+              ${knobSVG('macro.grit','GRT',26,false,false)}
+              ${knobSVG('macro.space','SPC',26,false,false)}
+              ${knobSVG('macro.wobble','WOB',26,false,false)}
+            </div>
+            <div class="jack-row" style="justify-content:space-around;">
+              ${jack('mac.bright','cv','out','mini')}
+              ${jack('mac.grit','cv','out','mini')}
+              ${jack('mac.space','cv','out','mini')}
+              ${jack('mac.wobble','cv','out','mini')}
+            </div>
+            <span class="mod-pill">MACROS 1–8</span>
+          </div>
+        </div>
+
+        <!-- ZONE B & C: LEFT-TO-RIGHT VOICE AUDIO + BOTTOM-TO-TOP MODULATORS -->
+        <div class="p23-center">
+          <div class="p23-voice-grid">
+            <div class="mod-box ${selCls('partials1')}" data-selmod="partials1">
+              <div class="spec-bars">${[82,95,70,88,60,48,74,52,38,44,30,22,18,14].map(h=>`<span style="height:${h}%"></span>`).join('')}</div>
+              <div class="knob-row">${knobSVG('partials1.level','LVL',31,true,false)}${knobSVG('partials1.tilt','TILT',31,true,false)}</div>
+              <div class="jack-row"><span style="color:var(--hw-dim)">16-BND</span><span class="jack-item">OUT ${jack('partials1.out','audio','out')} ▸</span></div>
+              <span class="mod-pill">PARTIALS 1</span>
+            </div>
+
+            <div class="mod-box ${selCls('amp1')}" data-selmod="amp1">
+              <div class="jack-row"><span class="jack-item">▸ ${jack('amp1.in','audio','in')} IN</span><span class="jack-item">OUT ${jack('amp1.out','audio','out')} ▸</span></div>
+              <div class="knob-row">${knobSVG('amp1.gain','GAIN',39,true,true)}</div>
+              <span class="mod-pill">AMP 1</span>
+            </div>
+
+            ${state.osc2Added ? `
+            <div class="mod-box violet-hl ${selCls('osc2')}" data-selmod="osc2">
+              <div class="jack-row"><span class="jack-item">▸ ${jack('osc2.pm','pm','in','pm')} PM</span><span class="jack-item">OUT ${jack('osc2.out','audio','out')} ▸</span></div>
+              <div class="knob-row">${knobSVG('osc2.wave','SAW',31,true,false)}${knobSVG('osc2.pm','FM',31,true,false)}</div>
+              <span class="mod-pill" style="background:var(--hw-violet);color:#050608;">OSC 2 ★</span>
+            </div>` : `
+            <div class="mod-box ${selCls('click1')}" data-selmod="click1">
+              <div class="jack-row"><span style="color:var(--hw-dim)">STRIKE</span><span class="jack-item">OUT ${jack('click1.out','audio','out')} ▸</span></div>
+              <div class="knob-row">${knobSVG('click1.start','STRT',30,true,false)}${knobSVG('click1.colour','COL',30,true,false)}</div>
+              <span class="mod-pill">CLICK 1</span>
+            </div>`}
+
+            <div class="mod-box ${selCls('clang1')}" data-selmod="clang1">
+              <div class="jack-row"><span class="jack-item">▸ ${jack('clang1.in','audio','in')} IN</span><span class="jack-item">OUT ${jack('clang1.out','audio','out')} ▸</span></div>
+              <div class="knob-row">${knobSVG('clang1.amount','AMT',30,true,false)}${knobSVG('clang1.ratio','RAT',30,true,false)}</div>
+              <span class="mod-pill">CLANG 1</span>
+            </div>
+
+            <div class="mod-box ${selCls('fold1')}" data-selmod="fold1">
+              <div class="jack-row"><span class="jack-item">▸ ${jack('fold1.in','audio','in')} IN</span><span class="jack-item">OUT ${jack('fold1.out','audio','out')} ▸</span></div>
+              <div class="knob-row">${knobSVG('fold1.amount','DRV',32,true,false)}${knobSVG('fold1.bias','BIAS',28,true,false)}</div>
+              <span class="mod-pill">FOLD 1</span>
+            </div>
+
+            <div class="mod-box ${selCls('comb1')}" data-selmod="comb1">
+              <div class="jack-row"><span class="jack-item">▸ ${jack('comb1.in','audio','in')} IN</span><span class="jack-item">OUT ${jack('comb1.out','audio','out')} ▸</span></div>
+              <div class="knob-row">${knobSVG('comb1.amount','MIX',30,true,false)}${knobSVG('comb1.decay','DEC',30,true,false)}</div>
+              <span class="mod-pill">COMB 1</span>
+            </div>
+
+            <!-- HERO FILTER COMPARTMENT -->
+            <div class="mod-box ${selCls('filter1')}" data-selmod="filter1">
+              <div class="jack-row"><span class="jack-item">▸ ${jack('filter1.in','audio','in')} IN</span><span class="jack-item">OUT ${jack('filter1.out','audio','out')} ▸</span></div>
+              <div class="knob-row">${knobSVG('filter1.cutoff','CUTOFF',44,true,true,'∿')}${knobSVG('filter1.res','RES',28,true,false)}</div>
+              <span class="mod-pill">FILTER 1</span>
+            </div>
+
+            <!-- VOICE OUT BUS -->
+            <div class="mod-box" style="border-style:dashed;">
+              <div class="jack-row" style="justify-content:center;"><span class="jack-item">▸ ${jack('voice.out','audio','in')} VOICE SUM</span></div>
+              <div style="text-align:center;font:700 8px/1.3 var(--mono);color:var(--hw-dim);">TO CHANNEL<br>────▶</div>
+              <div class="jack-row" style="justify-content:center;"><span class="jack-item">▸ ${jack('mod:pitch','cv','in','mini')} PITCH CV</span></div>
+              <span class="mod-pill">VOICE OUT</span>
+            </div>
+          </div>
+
+          <!-- BOTTOM MODULATORS + SHAOS S&H UTILITY -->
+          <div class="p23-mods-grid">
+            <div class="mod-box ${selCls('env1')}" data-selmod="env1">
+              <div class="mod-head"><span>ADSR</span><span class="jack-item">${jack('env1.out','cv','out')} ▸</span></div>
+              <div class="knob-row">${knobSVG('env1.attack','ATT',28,true,false)}${knobSVG('env1.decay','DEC',28,false,false)}${knobSVG('env1.release','REL',28,false,false)}</div>
+              <span class="mod-pill">ENV 1</span>
+            </div>
+
+            <div class="mod-box ${selCls('lfo1')}" data-selmod="lfo1">
+              <div class="mod-head"><span>SYNC 1/8</span><span class="jack-item">${jack('lfo1.out','cv','out')} ▸</span></div>
+              <div class="knob-row">${knobSVG('lfo1.rate','RATE',34,true,true)}${knobSVG('lfo1.wave','WAV',28,false,false)}</div>
+              <span class="mod-pill">LFO 1</span>
+            </div>
+
+            <div class="mod-box ${selCls('shaos')}" data-selmod="shaos">
+              <div class="mod-head"><span>S&amp;H · CLK</span><span class="jack-item">${jack('shaos.out','cv','out')} ▸</span></div>
+              <div class="knob-row">${knobSVG('shaos.rate','DIV',32,true,false)}${knobSVG('shaos.lock','LOCK',32,false,false)}</div>
+              <span class="mod-pill">SHAOS / S&amp;H</span>
+            </div>
+
+            <div class="mod-box">
+              <div class="mod-head"><span>GRAINS·NOISE</span><span style="color:var(--hw-amber)">ENV1</span></div>
+              <div class="spec-bars" style="height:18px;">${[20,38,56,74,64,42,35,62,80,52].map(h=>`<span style="height:${h}%;background:var(--hw-cyan);"></span>`).join('')}</div>
+              <div style="font:700 8px/1 var(--mono);color:var(--hw-dim);text-align:center;">TAKE SYLLABLE ●</div>
+              <span class="mod-pill">LAYER SRC</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- ZONE D: CHANNEL FX + HERO VOICE/SYNTH BLEND + OSCILLOSCOPE + TRIG/HOLD -->
+        <div class="p23-col">
+          <div class="mod-box" style="flex:0.72">
+            <div class="mod-head"><span>SYNTH PATH</span><span style="color:var(--hw-amber)">● ON</span></div>
+            <div class="knob-row">${knobSVG('crush1.bits','BITS',27,true,false)}${knobSVG('tape1.amount','TAPE',27,true,false)}</div>
+            <span class="mod-pill">CRUSH / TAPE</span>
+          </div>
+
+          <div class="mod-box ${selCls('delay1')}" data-selmod="delay1" style="flex:0.85">
+            <div class="mod-head"><span>BLEND · 1/8D</span><span style="color:var(--hw-amber)">● ON</span></div>
+            <div class="knob-row">${knobSVG('delay1.time','TIME',27,true,false)}${knobSVG('delay1.feedback','FB',27,true,false)}${knobSVG('delay1.mix','MIX',27,true,false)}</div>
+            <span class="mod-pill">DELAY 1</span>
+          </div>
+
+          <div class="mod-box" style="flex:0.78">
+            <div class="mod-head"><span>STEREO</span><span style="color:var(--hw-amber)">● ON</span></div>
+            <div class="knob-row">${knobSVG('reverb1.size','SIZE',29,true,false)}${knobSVG('reverb1.mix','MIX',29,true,false)}</div>
+            <span class="mod-pill">REVERB 1</span>
+          </div>
+
+          <!-- HERO VOICE <-> SYNTH OUTPUT BAY + SCOPE + TOUCH PADS -->
+          <div class="mod-box" style="flex:1.55;border-color:var(--hw-amber);">
+            <div class="knob-row">
+              ${knobSVG('input.mix','VOICE◄►SYNTH',46,true,true)}
+              ${knobSVG('layer.level','OUT',32,false,true)}
+              ${knobSVG('width','WID',26,true,false)}
+            </div>
+            ${scopeSVG()}
+            <div class="touch-pads">
+              <button class="touch-pad" id="trigPad">▸ TRIG</button>
+              <button class="touch-pad ${state.droneHold?'on':''}" id="holdPad">● HOLD</button>
+            </div>
+            <span class="mod-pill" style="background:var(--hw-amber);color:#050608;">OUTPUT / BLEND</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- FULL-FEATURE CONTEXTUAL SHAPER PANEL -->
+      <div class="shaper-drawer ${selectedRoute ? '' : 'hidden'}">
+        ${selectedRoute ? `
+          <div class="shaper-curve-box">
+            <svg width="100%" height="100%" viewBox="0 0 200 134">
+              <line x1="0" y1="67" x2="200" y2="67" stroke="#1b2634" stroke-width="1"/>
+              <line x1="100" y1="0" x2="100" y2="134" stroke="#1b2634" stroke-width="1"/>
+              <path d="M 10 122 Q ${Math.round(100 - selectedRoute.bend * 72)} ${Math.round(67 - selectedRoute.bend * 46)} 190 12" fill="none" stroke="#ff9f1c" stroke-width="2.8"/>
+              <line x1="0" y1="48" x2="200" y2="48" stroke="#38d9ff" stroke-width="1.2" stroke-dasharray="4 2"/>
+              <circle cx="10" cy="122" r="4" fill="#ffd166"/><circle cx="190" cy="12" r="4" fill="#ffd166"/>
+              <text x="8" y="15" fill="#7f8fa4" font-family="monospace" font-size="8.5">SHAPER OLED · LIVE OUT 0.64</text>
+            </svg>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:center;">
+            ${knobSVG('filter1.cutoff','AMOUNT',52,false,false)}
+          </div>
+          <div style="display:flex;flex-direction:column;justify-content:space-between;min-width:0;">
+            <div style="font:800 10.5px/1.1 var(--mono);color:var(--hw-cyan);display:flex;justify-content:space-between;">
+              <span>${selectedRoute.label}</span>
+              <span style="color:var(--hw-amber-hi)">${selectedRoute.amount >= 0 ? '+' : ''}${selectedRoute.amount.toFixed(2)}</span>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:5px;">
+              <span class="shaper-pill">IN: 0.00 → 1.00</span>
+              <span class="shaper-pill cyan-on">LEARN RANGE</span>
+              <span class="shaper-pill">RISE/FALL: ${selectedRoute.rise}/${selectedRoute.fall}ms</span>
+              <span class="shaper-pill on">POL: ${selectedRoute.pol}</span>
+              <span class="shaper-pill on">MODE: ${selectedRoute.mode}</span>
+              <span class="shaper-pill ${selectedRoute.latch?'on':''}">LATCH: ${selectedRoute.latch?'ON':'OFF'}</span>
+              <span class="shaper-pill">VIA: PRESS</span>
+            </div>
+            <div style="font-size:8.5px;color:var(--hw-dim);">Synced 1:1 with Main → SYNTH Matrix · Mod-on-Mod topological order validated</div>
+          </div>
+          <div style="display:flex;flex-direction:column;justify-content:space-between;align-items:stretch;">
+            <button class="hw-btn sm" id="closeShaper" style="justify-content:center;">× CLOSE</button>
+            <button class="hw-btn sm ${selectedRoute.bypass?'on':''}" id="bypassRoute" data-bypass="${selectedRoute.id}" style="justify-content:center;">${selectedRoute.bypass?'BYPASSED':'BYPASS'}</button>
+            <button class="hw-btn sm rec-on" id="unplugRoute" data-unplug="${selectedRoute.id}" style="justify-content:center;">! UNPLUG</button>
+          </div>
+        ` : ''}
+      </div>
+    </div>
+  `;
+}
+
+// =============================================================================
+// SIDE 1: MAIN v2 (8 LAYER SOCKETS + A-H SECTIONS + 16 STEP KEYS + SYNTH PARITY)
+// =============================================================================
+function renderMainSide(compact) {
+  const populated = [
+    { name: 'Melody', kind: '●', col: '#ff9f1c', lvl: 76, lock: 'M1', mute: false },
+    { name: 'Beat', kind: '■', col: '#38d9ff', lvl: 54, lock: 'M1', mute: false },
+    { name: 'Sub Pad', kind: '◆', col: '#c77dff', lvl: 38, lock: '', mute: false }
+  ];
+
+  const soundBody = {
+    macros: `
+      <div class="macro-grid">
+        ${knobSVG('macro.bright','BRIGHT',38,false,false)}
+        ${knobSVG('macro.body','BODY',38,false,false)}
+        ${knobSVG('macro.wobble','WOBBLE',38,false,false)}
+        ${knobSVG('macro.grit','GRIT',38,false,false)}
+        ${knobSVG('macro.space','SPACE',38,false,false)}
+        ${knobSVG('macro.punch','PUNCH',38,false,false)}
+        ${knobSVG('macro.air','AIR',38,false,false)}
+        ${knobSVG('macro.length','LENGTH',38,false,false)}
+      </div>
+      <div class="blend-row">
+        ${knobSVG('input.mix','VOICE◄►SYNTH',48,false,true)}
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;">
+          ${knobSVG('gest.loud','LOUD',24,false,false)}
+          ${knobSVG('gest.open','OPEN',24,false,false)}
+          ${knobSVG('gest.hard','HARD',24,false,false)}
+          ${knobSVG('gest.breath','BRTH',24,false,false)}
+          ${knobSVG('gest.mouth','MTH',24,false,false)}
+          <div style="display:flex;align-items:center;justify-content:center;font:700 8px var(--mono);color:var(--hw-cyan);">GEST</div>
+        </div>
+      </div>`,
+    synth: `
+      <div style="display:flex;flex-direction:column;gap:5px;font:9px/1.3 var(--mono);flex:1;">
+        <div style="color:var(--hw-cyan);font-weight:700;">STRUCTURED PATCH EDITOR (1:1 PARITY)</div>
+        <div style="background:#05070b;border:1px solid #263344;border-radius:4px;padding:5px;display:flex;flex-direction:column;gap:4px;">
+          <div style="display:flex;justify-content:space-between;"><span>1. PARTIALS 1 → AMP 1</span><span style="color:var(--hw-amber-hi)">LVL 86%</span></div>
+          <div style="display:flex;justify-content:space-between;"><span>5. FOLD 1 → COMB 1</span><span style="color:var(--hw-amber-hi)">DRV ${fmtParam('fold1.amount',state.params['fold1.amount'])}</span></div>
+          <div style="display:flex;justify-content:space-between;"><span>7. FILTER 1 → OUT</span><span style="color:var(--hw-amber-hi)">CUT ${fmtParam('filter1.cutoff',state.params['filter1.cutoff'])}</span></div>
+        </div>
+        <div style="color:var(--hw-dim);font-size:8.5px;">MOD MATRIX (${state.cables.filter(c=>c.kind==='cv'&&!c.macro).length} ACTIVE ROUTES)</div>
+        <div style="background:#05070b;border:1px solid #263344;border-radius:4px;padding:5px;display:flex;flex-direction:column;gap:3px;font-size:8.5px;">
+          ${state.cables.filter(c=>c.kind==='cv'&&!c.macro).slice(0,4).map(r=>`<div style="display:flex;justify-content:space-between;"><span>${r.label}</span><span style="color:var(--hw-cyan)">${r.amount>=0?'+':''}${r.amount.toFixed(2)}</span></div>`).join('')}
+        </div>
+        <div style="display:flex;gap:4px;margin-top:auto;">
+          <button class="hw-btn sm" id="mainAddOsc">+ MODULE</button>
+          <button class="hw-btn sm">+ ROUTE</button>
+          <button class="hw-btn sm cyan-on" id="openPatchFromSynth" style="margin-left:auto;">◫ VIEW CABLES</button>
+        </div>
+      </div>`,
+    tune: `
+      <div class="macro-grid" style="grid-template-columns:repeat(2,1fr);padding:10px 0;">
+        ${knobSVG('filter1.track','PITCH SNAP',40,false,true)}
+        ${knobSVG('env1.attack','SPEED',40,false,true)}
+        ${knobSVG('lfo1.rate','VIBRATO',40,false,true)}
+        ${knobSVG('layer.level','LEVEL OUT',40,false,true)}
+      </div>
+      <div style="display:flex;gap:4px;justify-content:space-between;">
+        <span class="shaper-pill on">GLIDE</span><span class="shaper-pill">C MINOR</span><button class="hw-btn sm on">FILL FROM TAKE</button>
+      </div>`,
+    infl: `
+      <div style="display:flex;flex-direction:column;gap:7px;flex:1;justify-content:space-evenly;">
+        <div style="display:flex;gap:4px;"><button class="hw-btn sm on" style="flex:1;justify-content:center;">◉ LISTEN (HOLD)</button><button class="hw-btn sm">FILE</button></div>
+        <div style="display:flex;gap:3px;flex-wrap:wrap;">${['TONE','SHAPE','MOTION','GRIT','SPACE'].map(a=>`<span class="shaper-pill on">${a}</span>`).join('')}</div>
+        <div class="knob-row">${knobSVG('delay1.mix','INFLUENCE',48,false,true)}</div>
+        <div style="display:flex;gap:4px;justify-content:center;"><button class="hw-btn sm on">COMMIT</button><button class="hw-btn sm">CLEAR</button><button class="hw-btn sm">HOLD NOTE</button></div>
+      </div>`
+  }[state.mainSoundTab];
+
+  const stepHint = {
+    pattern: 'STEP ENTRY · Click any of the 16 keys to toggle notes/hits',
+    feel: 'FEEL QUANTIZE · Grid 1/16 · Swing 58% · Strength 80% · Audio Smooth',
+    meter: 'METER 1 (4 BT) · Reorder beats: [1] [2] [3] [4] — click step key to repeat/drop',
+    morph: 'MORPH LANE · Place state transition markers (▮ Base → ▮▮ Bright)',
+    plock: 'P-LOCK · Hold a cyan-lit step key & turn any knob to lock parameter per step!',
+    auto: 'AUTOMATION · Showing Filter 1 Cutoff (≋ driven by lane)'
+  }[state.mainStepMode];
+
+  return `
+    <div class="main-side">
+      <!-- LEFT BAY: 8 PERMANENT LAYER SOCKETS -->
+      <div class="hw-section">
+        <div class="sec-head"><span>LAYERS 1–8</span><span style="color:var(--hw-dim)">TAKES: MONO</span></div>
+        <div class="layer-slots">
+          ${Array.from({length: 8}, (_, i) => {
+            const l = populated[i];
+            if (!l) return `<div class="layer-slot blank"><span>${i+1}</span><span>+ EMPTY SLOT</span></div>`;
+            return `<div class="layer-slot ${i===state.activeLayer?'sel':''}" data-layer="${i}">
+              <span style="color:${l.col}">${l.kind}</span>
+              <span>${i+1} ${l.name}</span>
+              <span class="l-meter"><i style="width:${l.lvl}%"></i></span>
+              <span class="mute-mini">M</span>
+            </div>`;
+          }).join('')}
+        </div>
+        <div style="border-top:1px solid #243040;padding:6px;background:#080b10;">
+          <div class="knob-row">
+            ${knobSVG('layer.level','LVL',28,false,true)}
+            ${knobSVG('layer.pan','PAN',28,false,true)}
+            ${knobSVG('width','WID',28,false,false)}
+          </div>
+        </div>
+      </div>
+
+      <!-- CENTER: SECTION BANK + TIMELINE OLED + 16 SEQUENCE KEYS -->
+      <div class="hw-section">
+        <div class="sec-bank">
+          <span style="color:var(--hw-dim);margin-right:2px;">SECT</span>
+          ${['A','B','C','D'].map((s,i)=>`<button class="sec-pad ${i===state.activeSection?'on':''}" data-secpad="${i}">${s}</button>`).join('')}
+          <button class="sec-pad" style="border-style:dashed;">+</button>
+          <div style="margin-left:auto;display:flex;gap:4px;align-items:center;">
+            <button class="hw-btn sm cyan-on">QUANTIZE</button>
+            <button class="hw-btn sm">+ AUDIO</button>
+          </div>
+        </div>
+        <div class="track-oled">
+          <div class="ruler"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span></div>
+          <div class="tl-lanes">
+            <div class="tl-lane sel">
+              <div class="tl-notes">
+                <span style="position:absolute;left:5px;top:4px;font:800 8.5px var(--mono);color:var(--hw-amber-hi)">1 MELODY · VOCAL TRACE ALIGNED</span>
+                <svg width="100%" height="100%" viewBox="0 0 400 80" preserveAspectRatio="none" style="position:absolute;inset:0;opacity:0.55;">
+                  <path d="M 10 52 C 55 48, 85 26, 145 30 C 195 34, 240 50, 300 32 C 340 22, 370 28, 392 34" fill="none" stroke="#38d9ff" stroke-width="5" stroke-linecap="round"/>
+                </svg>
+                <div class="note-bar" style="left:4%;top:54%;width:14%"></div>
+                <div class="note-bar" style="left:21%;top:32%;width:12%"></div>
+                <div class="note-bar" style="left:36%;top:34%;width:18%"></div>
+                <div class="note-bar" style="left:60%;top:48%;width:16%"></div>
+                <div class="note-bar" style="left:80%;top:28%;width:14%"></div>
+                <div style="position:absolute;left:31%;top:0;bottom:0;width:1.5px;background:#fff;box-shadow:0 0 7px #fff;"></div>
+              </div>
+              <div style="background:#0f141e;border-top:1px solid #1f2b3a;position:relative;font:700 7.5px/15px var(--mono);color:var(--hw-cyan);padding-left:6px;">
+                MORPH: ▮ Base (1.1) ──────────▶ ▮▮ Bright (5.1)
+              </div>
+              <div style="background:#06090e;border-top:1px solid #1a2433;">
+                <svg width="100%" height="18" viewBox="0 0 300 18" preserveAspectRatio="none">
+                  <polyline points="0,14 70,11 140,4 220,9 300,5" fill="none" stroke="#38d9ff" stroke-width="1.5"/>
+                </svg>
+              </div>
+            </div>
+            <div class="tl-lane">
+              <div class="tl-notes">
+                <span style="position:absolute;left:5px;top:4px;font:800 8.5px var(--mono);color:var(--hw-cyan)">2 BEAT · KICK / SNARE / HAT / OPEN</span>
+                ${[2,27,52,77].map(x=>`<div class="hit-bar" style="left:${x}%;top:70%;background:#ff9f1c"></div>`).join('')}
+                ${[14,39,64,89].map(x=>`<div class="hit-bar" style="left:${x}%;top:46%;background:#38d9ff"></div>`).join('')}
+                ${[8,20,33,45,58,70,83,95].map(x=>`<div class="hit-bar" style="left:${x}%;top:24%;background:#c77dff"></div>`).join('')}
+              </div>
+              <div style="background:#0f141e;border-top:1px solid #1f2b3a;font:700 7.5px/15px var(--mono);color:var(--hw-dim);padding-left:6px;">METER 1: [1] [2] [3] [4]</div>
+              <div style="background:#06090e;border-top:1px solid #1a2433;"></div>
+            </div>
+          </div>
+
+          <!-- 16 PHYSICAL SEQUENCE STEP KEYS -->
+          <div class="step-console">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+              <div class="seg-mini">
+                ${['pattern','feel','meter','morph','plock','auto'].map(m=>`<button class="${state.mainStepMode===m?'on':''}" data-smode="${m}">${m.toUpperCase()}</button>`).join('')}
+              </div>
+              <span style="font:8.5px/1 var(--mono);color:var(--hw-cyan);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${stepHint}</span>
+            </div>
+            <div class="step-keys">
+              ${state.stepsLit.map((on, idx) => `
+                <button class="step-key ${idx%4===0?'beat-head':''} ${on?'lit':''} ${state.stepsPlock[idx]&&state.mainStepMode==='plock'?'plock':''}" data-step="${idx}">
+                  <span class="step-led"></span>
+                  <span>${idx+1}</span>
+                </button>`).join('')}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT BAY: SOUND CONSOLE WITH SYNTH PARITY TAB -->
+      <div class="hw-section main-sound-bay">
+        <div class="sec-head">
+          <span>SOUND · MELODY</span>
+          <div style="display:flex;gap:3px;">
+            <button class="hw-btn sm violet-on" id="mainMutate">✦ MUT</button>
+            <button class="hw-btn sm cyan-on" id="openPatchFromMain">◫ PATCH</button>
+          </div>
+        </div>
+        <div class="sound-body">
+          <div style="display:flex;gap:4px;"><span class="oled" style="flex:1;justify-content:space-between;">‹ Choir Pad › ▾</span><button class="hw-btn sm">SV</button><button class="hw-btn sm">IO</button></div>
+          <div class="state-pads">
+            ${['1 Base','2 Bright','3 Wild','+ New'].map((s,i)=>`<button class="state-pad ${i===state.activeState?'on':''}" data-stpad="${i}">${s}</button>`).join('')}
+          </div>
+          <div class="seg-mini" style="width:100%;">
+            ${['macros','synth','tune','infl'].map(t=>`<button class="${state.mainSoundTab===t?'on':''}" data-stab="${t}" style="flex:1">${t.toUpperCase()}</button>`).join('')}
+          </div>
+          <div style="flex:1;display:flex;flex-direction:column;justify-content:space-between;min-height:0;">
+            ${soundBody}
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// =============================================================================
+// SIDE 3: PERFORM v2 (OVERLAPPING PIANO + PITCH RIBBON + 4x2 SCENES + COMPACT SAFE)
+// =============================================================================
+function renderPerformSide(compact) {
+  const whites = [['C4','A'],['D4','S'],['E4','D'],['F4','F'],['G4','G'],['A4','H'],['B4','J'],['C5','K']];
+  const blacks = [['C#4','W',12.5],['D#4','E',25],['F#4','T',50],['G#4','Y',62.5],['A#4','U',75]];
+
+  return `
+    <div class="perform-side">
+      <div class="hw-section" style="flex-direction:row;align-items:center;padding:0 7px;gap:5px;">
+        <button class="hw-btn sm on">● 1 Mel</button>
+        <button class="hw-btn sm">■ 2 Beat</button>
+        <span class="rail-sep" style="height:16px"></span>
+        <button class="hw-btn sm ${state.listen?'cyan-on':''}" id="perfListen"><span class="led"></span>LSTN</button>
+        <button class="hw-btn sm"><span class="led"></span>ARM</button>
+        <div style="margin-left:auto;display:flex;gap:4px;align-items:center;font:8.5px var(--mono);">
+          ${compact ? '' : '<span style="color:var(--hw-cyan)">● Keystation 49</span>'}
+          <button class="hw-btn sm"><span class="led"></span>LEARN</button>
+          <button class="hw-btn sm">MAP</button>
+        </div>
+      </div>
+
+      <div class="perf-upper">
+        <!-- RECLAIMED PLAYABLE EXPRESSION BAY -->
+        <div class="hw-section perf-expr-bay">
+          <div class="sec-head"><span>EXPRESSION &amp; VOCAL</span><span style="color:var(--hw-cyan)">C4 +4¢</span></div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:5px 7px 0;font:700 8px var(--mono);color:var(--hw-dim);">
+            <div>VOL <span style="color:var(--hw-cyan)">78%</span></div>
+            <div>INT <span style="color:var(--hw-cyan)">54%</span></div>
+            <div>HRD <span style="color:var(--hw-cyan)">32%</span></div>
+          </div>
+          <div class="ribbons-wrap">
+            <div class="ribbon-col"><div class="ribbon-well"><div class="ribbon-thumb" style="top:${(1-state.pitchRibbon)*100}%;background:var(--hw-amber);"></div></div><span>BEND</span></div>
+            <div class="ribbon-col"><div class="ribbon-well"><div class="ribbon-thumb" style="top:${(1-state.modRibbon)*100}%;background:var(--hw-cyan);box-shadow:0 0 8px var(--hw-cyan);"></div></div><span>MOD</span></div>
+            <div class="ribbon-col"><div class="ribbon-well"><div class="ribbon-thumb" style="top:${(1-state.pressRibbon)*100}%;background:var(--hw-violet);box-shadow:0 0 8px var(--hw-violet);"></div></div><span>PRESS</span></div>
+          </div>
+          <div class="touch-pads" style="padding:0 7px 7px;">
+            <button class="touch-pad ${state.droneHold?'on':''}" id="perfHold">HOLD</button>
+            <button class="touch-pad ${state.vowelFreeze!=='off'?'cyan-on':''}" id="perfFreeze">V-FREEZE</button>
+          </div>
+        </div>
+
+        <!-- XY PERFORMANCE PAD WITH FREE / SPRING / LATCH -->
+        <div class="hw-section">
+          <div class="sec-head">
+            <span>X/Y PAD · CUT / RES</span>
+            <div class="seg-mini">
+              ${['free','spring','latch'].map(m=>`<button class="${state.xyMode===m?'on':''}" data-xymode="${m}">${m.toUpperCase()}</button>`).join('')}
+            </div>
+          </div>
+          <div class="xy-pad" id="xyPad">
+            <div class="xy-dot" style="left:${state.xy.x*100}%;top:${(1-state.xy.y)*100}%"></div>
+            <span style="position:absolute;bottom:5px;right:7px;font:700 8.5px var(--mono);color:var(--hw-amber-hi)">${fmtParam('filter1.cutoff', state.params['filter1.cutoff'])} · ${fmtParam('filter1.res', state.params['filter1.res'])}</span>
+          </div>
+        </div>
+
+        <!-- 4x2 LARGE SCENE PADS + MACROS -->
+        <div class="hw-section">
+          <div class="sec-head"><span>SCENES (QUANT: 1 BAR)</span><span style="color:var(--hw-amber-hi)">400ms</span></div>
+          <div style="padding:6px;display:flex;flex-direction:column;justify-content:space-between;flex:1;gap:6px;">
+            <div class="state-pads" style="grid-template-columns:repeat(4,1fr);gap:4px;">
+              ${['1 BASE','2 BRIGHT','3 WILD','4 SUB','5 GHOST','6 BREAK','7 AIR','8 RAW'].map((s,i)=>`<button class="state-pad ${i===state.activeState?'on':''}" data-stpad="${i}" style="padding:9px 2px;">${s}</button>`).join('')}
+            </div>
+            <div class="macro-grid" style="grid-template-columns:repeat(4,1fr);padding-top:4px;border-top:1px solid #243040;">
+              ${knobSVG('macro.bright','BRT',compact?26:32,false,false)}
+              ${knobSVG('macro.grit','GRT',compact?26:32,false,false)}
+              ${knobSVG('macro.space','SPC',compact?26:32,false,false)}
+              ${knobSVG('input.mix','V◄►S',compact?26:32,false,false)}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- AUTHENTIC OVERLAPPING HARDWARE KEYBOARD -->
+      <div class="keys-deck">
+        <div style="display:flex;flex-direction:column;justify-content:space-between;">
+          <div class="seg-mini" style="width:100%;"><button class="on" style="flex:1">KEYS</button><button style="flex:1">ISO</button></div>
+          <button class="hw-btn sm" style="justify-content:center;">OCT +</button>
+          <div class="oled" style="justify-content:center;">C4–C5</div>
+          <button class="hw-btn sm" style="justify-content:center;">OCT −</button>
+        </div>
+        <div class="piano-wrap">
+          <div class="white-keys">
+            ${whites.map(([n,k])=>`<button class="w-key" data-note="${n}"><span>${n}</span><span style="opacity:0.55;font-size:8px;">${k}</span></button>`).join('')}
+          </div>
+          ${blacks.map(([n,k,pct])=>`<button class="b-key" style="left:${pct}%" data-note="${n}"><span>${n.replace('4','')}</span><span style="opacity:0.65;font-size:7.5px;">${k}</span></button>`).join('')}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// =============================================================================
+// SVG CATENARY CABLE ROUTER (SIGNAL MODE = AUDIO/PM + SELECTED MODULE CV)
+// =============================================================================
+function drawCables() {
+  document.querySelectorAll('[data-board="1"]').forEach(board => {
+    const svg = board.querySelector('[data-cablesvg="1"]');
+    if (!svg) return;
+    const bRect = board.getBoundingClientRect();
+    const scale = currentScale || 1;
+    const jackPos = (id) => {
+      const el = board.querySelector(`[data-jack="${CSS.escape(id)}"]`);
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { x: (r.left + r.width / 2 - bRect.left) / scale, y: (r.top + r.height / 2 - bRect.top) / scale };
+    };
+    if (state.cableMode === 'hide') { svg.innerHTML = ''; return; }
+    let out = '';
+    for (const c of state.cables) {
+      if (c.macro && !state.showMacrosCables) continue;
+      if (state.cableMode === 'audio' && c.kind === 'cv') continue;
+      if (state.cableMode === 'cv' && c.kind !== 'cv') continue;
+      if (state.cableMode === 'signal' && c.kind === 'cv' && !c.macro && c.mod !== state.selectedMod && state.selectedRouteId !== c.id) continue;
+      const a = jackPos(c.from), b = jackPos(c.to);
+      if (!a || !b) continue;
+      const dist = Math.hypot(b.x - a.x, b.y - a.y);
+      const droop = Math.min(54, 12 + dist * 0.15);
+      const d = `M ${a.x.toFixed(1)} ${a.y.toFixed(1)} Q ${((a.x+b.x)/2).toFixed(1)} ${(Math.max(a.y,b.y)+droop).toFixed(1)} ${b.x.toFixed(1)} ${b.y.toFixed(1)}`;
+      const cls = c.kind === 'audio' ? 'cable-audio' : c.kind === 'pm' ? 'cable-pm' : 'cable-cv';
+      const sel = state.selectedRouteId === c.id ? 'cable-selected' : '';
+      const op = c.bypass ? 'opacity:0.25;' : '';
+      out += `<path class="cable-path ${cls} ${sel}" style="${op}" d="${d}" />`;
+      out += `<path class="cable-hit" d="${d}" data-cable-id="${c.id}" />`;
+    }
+    svg.innerHTML = out;
+  });
+}
+
+let currentScale = 1;
+function fitChassis() {
+  const box = document.getElementById('scaleBox');
+  const ch = document.getElementById('chassis');
+  const w = box.getBoundingClientRect().width || 712;
+  currentScale = Math.min(1, w / 1080);
+  ch.style.transform = `scale(${currentScale})`;
+  box.style.height = Math.ceil(640 * currentScale) + 'px';
+  requestAnimationFrame(drawCables);
+}
+
+function setStatus(msg) { document.getElementById('telStatus').textContent = msg; }
+
+function render() {
+  const bodyGrid = document.getElementById('bodyGrid');
+  const wormRack = document.getElementById('wormRack');
+  bodyGrid.classList.toggle('worm-docked', state.wormOpen);
+  wormRack.classList.toggle('hidden', !state.wormOpen);
+
+  const deck = document.getElementById('deck');
+  const dual = state.sides.length === 2;
+  const pairKey = state.sides.join('+');
+  deck.className = 'deck'
+    + (pairKey === 'main+patch' ? ' dual-main-patch' : '')
+    + (pairKey === 'main+perform' ? ' dual-main-perf' : '')
+    + (pairKey === 'patch+perform' ? ' dual-patch-perf' : '');
+
+  const renderOne = (side, compact) => side === 'main' ? renderMainSide(compact) : side === 'patch' ? renderPatchSide(compact) : renderPerformSide(compact);
+  if (dual) {
+    deck.innerHTML = `<div class="pane compact">${renderOne(state.sides[0], true)}</div><div class="seam"></div><div class="pane compact">${renderOne(state.sides[1], true)}</div>`;
+  } else {
+    deck.innerHTML = `<div class="pane ${state.wormOpen && state.sides[0]==='patch' ? '' : ''}">${renderOne(state.sides[0], state.wormOpen && state.sides[0]==='patch')}</div>`;
+  }
+
+  document.querySelectorAll('.side-btn[data-side]').forEach(btn => {
+    const s = btn.dataset.side, idx = state.sides.indexOf(s);
+    btn.className = 'side-btn' + (idx === 0 ? ' active' : idx === 1 ? ' active-r' : '');
+    btn.innerHTML = idx === 0 && dual ? `<span class="side-tag">L</span>${s.toUpperCase()}`
+                  : idx === 1 ? `<span class="side-tag">R</span>${s.toUpperCase()}` : s.toUpperCase();
+  });
+  document.getElementById('splitToggle').classList.toggle('active-r', dual);
+  document.querySelectorAll('.tour-pill[data-preset]').forEach(p => p.classList.toggle('active', p.dataset.preset === pairKey));
+  document.getElementById('wormBtn').classList.toggle('violet-on', state.wormOpen);
+  document.getElementById('tourWorm').classList.toggle('active', state.wormOpen);
+  document.getElementById('voiceChip').textContent = `COST ${state.osc2Added ? 96 : 91}% · ${state.osc2Added ? 7 : 8} VOX`;
+  document.getElementById('wormDiag').textContent = `L1 Melody · OUT ✓ · ${state.osc2Added ? 7 : 8} VOX`;
+
+  wireDeckEvents();
+  requestAnimationFrame(drawCables);
+}
+
+function snapshot() { state.undoStack.push(JSON.stringify({ params: state.params, cables: state.cables, osc2Added: state.osc2Added })); }
+function doUndo() {
+  const prev = state.undoStack.pop();
+  if (!prev) { setStatus('Nothing to undo.'); return; }
+  const p = JSON.parse(prev);
+  state.params = p.params; state.cables = p.cables; state.osc2Added = p.osc2Added;
+  state.selectedRouteId = null;
+  setStatus('↶ UNDO · Restored prior revision atomically.');
+  render();
+}
+
+function mutatePatch() {
+  snapshot();
+  for (const k of ['filter1.cutoff','filter1.res','fold1.amount','clang1.amount','comb1.decay','delay1.mix','reverb1.mix']) {
+    state.params[k] = Math.max(0.05, Math.min(0.95, state.params[k] + (Math.random() - 0.5) * 0.36));
+  }
+  setStatus('✦ MUTATED · Randomized tonal & FX parameters ±18% (press ↶ UNDO or A/B to revert).');
+  render();
+}
+
+function wireDeckEvents() {
+  document.querySelectorAll('[data-knob]').forEach(el => {
+    el.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('.jack')) return;
+      e.preventDefault(); e.stopPropagation();
+      const key = el.dataset.knob, startY = e.clientY, startV = state.params[key] ?? 0.5;
+      const onMove = (ev) => {
+        state.params[key] = Math.max(0, Math.min(1, startV + (startY - ev.clientY) / (115 * currentScale)));
+        if (key === 'filter1.cutoff') state.xy.x = state.params[key];
+        if (key === 'filter1.res') state.xy.y = state.params[key];
+        setStatus(`PARAM · ${key} = ${fmtParam(key, state.params[key])} (1:1 synced across Main, Patch & Perform)`);
+        render();
+      };
+      const onUp = () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); };
+      window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp);
+    });
+  });
+
+  document.querySelectorAll('[data-selmod]').forEach(el => {
+    el.addEventListener('click', (e) => {
+      if (e.target.closest('.jack') || e.target.closest('.knob-wrap') || e.target.closest('button')) return;
+      state.selectedMod = el.dataset.selmod;
+      setStatus(`FOCUS · ${state.selectedMod.toUpperCase()} selected — SIGNAL mode illuminates its CV cables.`);
+      render();
+    });
+  });
+
+  document.querySelectorAll('[data-jack]').forEach(el => {
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const id = el.dataset.jack, kind = el.dataset.jkind, dir = el.dataset.jdir;
+      if (!state.armedJack) {
+        state.armedJack = { id, kind, dir };
+        setStatus(`PATCHING · Tap any compatible ${dir==='out'?'INPUT':'OUTPUT'} socket (bidirectional).`);
+        render(); return;
+      }
+      if (state.armedJack.id === id) { state.armedJack = null; setStatus('Patch cancelled.'); render(); return; }
+      const [src, dst] = state.armedJack.dir === 'out' ? [state.armedJack, { id, kind, dir }] : [{ id, kind, dir }, state.armedJack];
+      if (src.dir !== 'out' || dst.dir !== 'in') { state.armedJack = null; render(); return; }
+      const ok = (src.kind === 'audio' && (dst.kind === 'audio' || dst.kind === 'pm')) || (src.kind === 'cv' && dst.kind === 'cv');
+      if (!ok) { setStatus(`! Incompatible sockets: cannot patch ${src.kind.toUpperCase()} (${src.id}) to ${dst.kind.toUpperCase()} (${dst.id}).`); return; }
+      snapshot();
+      const newId = 'u' + Date.now();
+      const cKind = dst.kind === 'pm' ? 'pm' : src.kind;
+      const mod = dst.id.replace('mod:','').split('.')[0];
+      state.cables.push({ id: newId, kind: cKind, from: src.id, to: dst.id, mod, label: `${src.id.toUpperCase()} → ${dst.id.replace('mod:','').toUpperCase()}`, amount: 0.45, bend: 0, rise: 10, fall: 140, pol: 'UP', mode: 'ADD', latch: false, bypass: false });
+      state.armedJack = null; state.selectedMod = mod;
+      if (cKind === 'cv') state.selectedRouteId = newId;
+      setStatus(`PATCHED · Connected ${src.id} → ${dst.id} (${cKind.toUpperCase()}).`);
+      render();
+    });
+  });
+
+  document.querySelectorAll('[data-cable-id]').forEach(el => {
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const c = state.cables.find(x => x.id === el.dataset.cableId);
+      if (!c) return;
+      if (c.kind === 'cv') { state.selectedRouteId = c.id; setStatus(`SHAPER · Editing ${c.label}`); }
+      else setStatus(`AUDIO CABLE · ${c.from} → ${c.to} (${c.kind.toUpperCase()})`);
+      render();
+    });
+  });
+
+  document.querySelectorAll('[data-cmode]').forEach(b => b.addEventListener('click', () => { state.cableMode = b.dataset.cmode; render(); }));
+  document.querySelectorAll('[data-cvscope]').forEach(b => b.addEventListener('click', () => { state.cvScope = b.dataset.cvscope; setStatus(`SUNG CV SCOPE · ${state.cvScope.toUpperCase()} features active.`); render(); }));
+  document.querySelectorAll('[data-vfrz]').forEach(b => b.addEventListener('click', () => { state.vowelFreeze = state.vowelFreeze === b.dataset.vfrz ? 'off' : b.dataset.vfrz; setStatus(state.vowelFreeze==='off' ? 'VOWEL FREEZE · Released.' : `VOWEL FREEZE ${state.vowelFreeze} · Captured 16-band formant snapshot!`); render(); }));
+  document.querySelectorAll('[data-cpbank]').forEach(b => b.addEventListener('click', () => { state.compactPatchBank = b.dataset.cpbank; render(); }));
+  document.querySelectorAll('[data-smode]').forEach(b => b.addEventListener('click', () => { state.mainStepMode = b.dataset.smode; render(); }));
+  document.querySelectorAll('[data-step]').forEach(b => b.addEventListener('click', () => { const i = Number(b.dataset.step); state.stepsLit[i] = state.stepsLit[i] ? 0 : 1; render(); }));
+  document.querySelectorAll('[data-stab]').forEach(b => b.addEventListener('click', () => { state.mainSoundTab = b.dataset.stab; render(); }));
+  document.querySelectorAll('[data-stpad]').forEach(b => b.addEventListener('click', () => { state.activeState = Number(b.dataset.stpad); render(); }));
+  document.querySelectorAll('[data-secpad]').forEach(b => b.addEventListener('click', () => { state.activeSection = Number(b.dataset.secpad); render(); }));
+  document.querySelectorAll('[data-xymode]').forEach(b => b.addEventListener('click', () => { state.xyMode = b.dataset.xymode; render(); }));
+
+  document.getElementById('macroCablesBtn')?.addEventListener('click', () => { state.showMacrosCables = !state.showMacrosCables; render(); });
+  document.getElementById('addOscBtn')?.addEventListener('click', toggleOsc2);
+  document.getElementById('mainAddOsc')?.addEventListener('click', toggleOsc2);
+  document.getElementById('mutateBtn')?.addEventListener('click', mutatePatch);
+  document.getElementById('mainMutate')?.addEventListener('click', mutatePatch);
+  document.getElementById('voiceModeBtn')?.addEventListener('click', () => { const m=['POLY','MONO','LEG']; state.voiceMode = m[(m.indexOf(state.voiceMode)+1)%3]; render(); });
+  document.getElementById('abBtn')?.addEventListener('click', () => {
+    if (!state.abSnapshot) { state.abSnapshot = { ...state.params }; state.abActive = true; setStatus('A/B · Stored A snapshot.'); }
+    else { const tmp = { ...state.params }; state.params = { ...state.abSnapshot }; state.abSnapshot = tmp; state.abActive = !state.abActive; setStatus(`A/B · Switched to ${state.abActive ? 'A' : 'B'}.`); }
+    render();
+  });
+  document.getElementById('trigPad')?.addEventListener('click', () => setStatus('▸ TRIG · Fired test voice note (C4) through active patch!'));
+  document.getElementById('holdPad')?.addEventListener('click', () => { state.droneHold = !state.droneHold; setStatus(state.droneHold ? '● DRONE HOLD ON · Sustaining voice for hands-free patching.' : 'DRONE HOLD OFF.'); render(); });
+  document.getElementById('perfHold')?.addEventListener('click', () => { state.droneHold = !state.droneHold; render(); });
+  document.getElementById('perfFreeze')?.addEventListener('click', () => { state.vowelFreeze = state.vowelFreeze === 'off' ? 'A' : 'off'; render(); });
+  document.getElementById('learnRangeBtn')?.addEventListener('click', () => setStatus('LEARN RANGE · Sing soft → loud, then release to calibrate Sung CV bounds!'));
+  document.getElementById('closeShaper')?.addEventListener('click', () => { state.selectedRouteId = null; render(); });
+  document.getElementById('bypassRoute')?.addEventListener('click', (e) => { const c = state.cables.find(x=>x.id===e.currentTarget.dataset.bypass); if (c) { c.bypass = !c.bypass; render(); } });
+  document.getElementById('unplugRoute')?.addEventListener('click', (e) => { snapshot(); state.cables = state.cables.filter(c=>c.id!==e.currentTarget.dataset.unplug); state.selectedRouteId = null; render(); });
+  document.getElementById('openPatchFromMain')?.addEventListener('click', () => { state.sides = ['main','patch']; render(); });
+  document.getElementById('openPatchFromSynth')?.addEventListener('click', () => { state.sides = ['main','patch']; render(); });
+  document.getElementById('patchListen')?.addEventListener('click', () => { state.listen = !state.listen; render(); });
+  document.getElementById('perfListen')?.addEventListener('click', () => { state.listen = !state.listen; render(); });
+
+  const xy = document.getElementById('xyPad');
+  if (xy) {
+    const moveXY = (ev) => {
+      const r = xy.getBoundingClientRect();
+      state.xy.x = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width));
+      state.xy.y = Math.max(0, Math.min(1, 1 - (ev.clientY - r.top) / r.height));
+      state.params['filter1.cutoff'] = state.xy.x; state.params['filter1.res'] = state.xy.y;
+      render();
+    };
+    xy.addEventListener('pointerdown', (e) => {
+      moveXY(e);
+      const up = () => {
+        window.removeEventListener('pointermove', moveXY); window.removeEventListener('pointerup', up);
+        if (state.xyMode === 'spring') { state.xy = { x: 0.5, y: 0.5 }; state.params['filter1.cutoff'] = 0.5; state.params['filter1.res'] = 0.5; render(); }
+      };
+      window.addEventListener('pointermove', moveXY); window.addEventListener('pointerup', up);
+    });
+  }
+  document.querySelectorAll('[data-note]').forEach(k => k.addEventListener('click', () => setStatus(`PERFORM · Note On ${k.dataset.note} → Layer 1 Melody`)));
+}
+
+function toggleOsc2() {
+  snapshot();
+  state.osc2Added = !state.osc2Added;
+  if (state.osc2Added) {
+    state.cables.push({ id: 'pm1', kind: 'pm', from: 'partials1.out', to: 'osc2.pm', mod: 'osc2' });
+    state.cables.push({ id: 'a_osc2', kind: 'audio', from: 'osc2.out', to: 'fold1.in', mod: 'fold1' });
+    setStatus('ADDED OSC 2 · Wired partials1 → osc2:pm (Violet double) & osc2 → fold1 (Amber). 7 VOX.');
+  } else {
+    state.cables = state.cables.filter(c => c.id !== 'pm1' && c.id !== 'a_osc2');
+  }
+  render();
+}
+
+// Top rail & Worm handlers
+document.querySelectorAll('.side-btn[data-side]').forEach(btn => {
+  btn.addEventListener('click', (e) => {
+    const s = btn.dataset.side;
+    if (e.shiftKey) state.sides = state.sides.includes(s) && state.sides.length === 2 ? state.sides.filter(x=>x!==s) : [state.sides[0], s];
+    else state.sides = [s];
+    render();
+  });
+});
+document.getElementById('splitToggle').addEventListener('click', () => {
+  state.sides = state.sides.length === 2 ? [state.sides[0]] : (state.sides[0] === 'patch' ? ['main','patch'] : [state.sides[0],'patch']);
+  render();
+});
+document.querySelectorAll('.tour-pill[data-preset]').forEach(p => p.addEventListener('click', () => { state.sides = p.dataset.preset.split('+'); render(); }));
+document.getElementById('wormBtn').addEventListener('click', () => { state.wormOpen = !state.wormOpen; render(); });
+document.getElementById('tourWorm').addEventListener('click', () => { state.wormOpen = !state.wormOpen; render(); });
+document.getElementById('wormClose').addEventListener('click', () => { state.wormOpen = false; render(); });
+document.getElementById('undoBtn').addEventListener('click', doUndo);
+document.getElementById('wUndo').addEventListener('click', doUndo);
+document.getElementById('panicBtn').addEventListener('click', () => { state.droneHold = false; setStatus('! PANIC · All voices & MIDI notes silenced immediately.'); render(); });
+document.querySelectorAll('[data-wmode]').forEach(b => b.addEventListener('click', () => {
+  state.wormMode = b.dataset.wmode;
+  document.querySelectorAll('[data-wmode]').forEach(x => x.classList.toggle('on', x === b));
+  document.getElementById('wModeLbl').textContent = state.wormMode.toUpperCase();
+}));
+
+document.querySelectorAll('[data-worm-act]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const act = btn.dataset.wormAct;
+    const diff = document.getElementById('wormDiff');
+    diff.style.display = 'block';
+    snapshot();
+    if (act === 'intensity') {
+      const id = 'w_int_' + Date.now();
+      state.cables.push({ id, kind: 'cv', from: 'cv.intens', to: 'mod:filter1.cutoff', mod: 'filter1', label: 'SUNG INTENSITY → FILTER CUTOFF', amount: 0.55, bend: 0.25, rise: 10, fall: 180, pol: 'UP', mode: 'ADD', latch: false, bypass: false });
+      state.params['filter1.cutoff'] = 0.42; state.selectedMod = 'filter1'; state.selectedRouteId = id;
+      diff.innerHTML = '<strong>STAGED RECEIPT (rev #14)</strong><br>+ addRoute(voice.intensity → filter1.cutoff, +0.55)<br>+ setValues(filter1.cutoff = 480Hz)<br>Budget: 91% (8 VOX unchanged)';
+      setStatus('✦ THE WORM · Staged Vocal Intensity → Filter Cutoff (press HEAR, A/B, or UNDO).');
+    } else if (act === 'fm') {
+      if (!state.osc2Added) toggleOsc2();
+      state.params['fold1.amount'] = 0.56;
+      diff.innerHTML = '<strong>STAGED RECEIPT (rev #15)</strong><br>+ addModule(osc2: saw) · wire PM from partials1<br>+ setValues(fold1.amount = 56%)<br>Budget: 96% (7 VOX)';
+    } else if (act === 'ghost') {
+      state.params['input.mix'] = 0.52; state.params['reverb1.size'] = 0.88; state.params['reverb1.mix'] = 0.68; state.params['delay1.mix'] = 0.52; state.vowelFreeze = 'A';
+      diff.innerHTML = '<strong>RECIPE: GHOST CHOIR</strong><br>+ setValues(voice/synth=52/48, verb=88%/68%)<br>+ vowelFreeze(A) · blend raw breath into reverb';
+      setStatus('✦ THE WORM · Applied "Ghost Choir" vocal routing recipe.');
+    }
+    render();
+  });
+});
+
+document.getElementById('wHear').addEventListener('click', () => setStatus('▶ THE WORM AUDITION · Playing 2-bar preview phrase through staged patch…'));
+document.getElementById('wShow').addEventListener('click', () => { state.selectedMod = 'filter1'; setStatus('⌖ SHOW ME · Highlighted FILTER 1 & SUNG CV on Patch.'); render(); });
+
+window.addEventListener('resize', fitChassis);
+render();
+fitChassis();
+</script>
+</body>
+</html>

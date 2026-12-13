@@ -31,6 +31,8 @@ const MAX_BPM = 400;
 const GROUP_BIT: Record<Group, number> = { tone: 1, shape: 2, motion: 4, grit: 8, space: 16 };
 const ALL_GROUPS = 0x1f;
 const N_MACROS = 8;
+/** Longest macro name, characters. */
+const MAX_MACRO_NAME = 24;
 const LAYER_COLORS = [0xe4572e, 0x29a3a3, 0xf3a712, 0x6a4c93, 0x4c9f38, 0x2f6fd0, 0xc9486b, 0x8a8f98];
 
 let counter = 0;
@@ -1070,6 +1072,20 @@ export const commands = {
     const next = withRouteFields(l.patch, a.scope, a.id, a.fields);
     compiles(next);
     return [{ op: 'set', path: ['layers', i, 'patch'], value: next }];
+  },
+
+  /** Rename macro `index` (0..7) of a layer (patch.macroNames; '' clears the name). The name is
+   *  the layer's, shared by every state, and is not part of the engine's patch. */
+  renameMacro(doc: Project, a: { layer: string; index: number; name: string }): Op[] {
+    const i = layIdx(doc, a.layer);
+    const l = doc.layers[i];
+    const k = whole(a.index, 'macro index', 0, N_MACROS - 1);
+    const name = str(a.name, 'macro name').trim();
+    if (name.length > MAX_MACRO_NAME) fail(`a macro name has at most ${MAX_MACRO_NAME} characters`);
+    const cur = l.patch.macroNames ?? [];
+    if ((cur[k] ?? '') === name) return [];
+    const names = Array.from({ length: Math.max(cur.length, k + 1) }, (_, j) => (j === k ? name : cur[j] ?? ''));
+    return [{ op: 'set', path: ['layers', i, 'patch', 'macroNames'], value: names }];
   },
 
   /** An envelope of voice patch `slot` restarts at each sung onset (`onset`) or only at the note. */

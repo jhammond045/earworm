@@ -1,0 +1,2333 @@
+/* Earworm Physical Design System: a hardware faceplate, not a web page.
+   Spec: docs/ui-v2/02 (chassis), 03 (patch panel), 05 (revisions). Visual language: wireframes.html.
+
+   Rules this file keeps:
+   - Zero scrollbars. The chassis is exactly 100dvw x 100dvh with overflow hidden. Bays that hold
+     more than fits switch banks with page keys; nothing scrolls and nothing is scaled.
+   - No transform: scale() shrinking. Layout adapts with real container queries:
+       >= 1280px   full dual-side split
+       1024-1279   compact banked dual-side split
+       <  1024     one clean paged side
+   - Red-green colour blind safe. Accents are blue-yellow-luminance only, and every state also
+     has a shape, glyph, pattern or label:
+       amber  #ff9f1c  audio, active, selection      circle jacks, solid cables
+       cyan   #38d9ff  CV, modulation, links         diamond jacks, dashed cables
+       violet #c77dff  audio-rate PM, the Worm       concentric jacks, long-dash cables
+       coral  #ff7a59  warning, record, mute         ALWAYS with "!", "REC" or diagonal stripes
+   - Type is 11px or larger. Targets are 24px or larger (44px on coarse pointers).
+   - Fonts are the two shipped local files. Nothing loads from a network font host.
+
+   Class names are prefixed or distinct from web/src/app/style.css (.hw-knob, .hw-scope, ...),
+   so both sheets can load while the old UI is still around. */
+
+@font-face {
+  font-family: "Fragment Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../../fonts/fragment-mono-latin-400.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../../fonts/atkinson-hyperlegible-latin-400.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("../../fonts/atkinson-hyperlegible-latin-700.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* =============================================================================
+   TOKENS. Dark anodized is the default. Light is a daylight aluminum faceplate.
+   Setup picks with <html data-theme="dark|light">; otherwise the system decides.
+   The glass (OLED, scope, Worm) and the knob caps stay dark in both themes, like real hardware.
+   ============================================================================= */
+
+:root {
+  color-scheme: dark;
+
+  /* surfaces */
+  --hw-bg: #050608;
+  --hw-metal: #0c0f14;
+  --hw-face: #080a0e;
+  --hw-well: #040508;
+  --hw-panel: #0b0e14;
+  --hw-panel-2: #121721;
+  --hw-brush: rgba(255, 255, 255, 0.008);
+  --hw-sheen: rgba(255, 255, 255, 0.03);
+
+  /* silkscreen ink and etched lines */
+  --hw-ink: #eef2f6;
+  --hw-silk: #d3dce6;
+  --hw-dim: #8a9ab0;
+  --hw-etch: #263140;
+  --hw-line: #2b3646;
+  --hw-line-2: #3c4c62;
+  --hw-line-3: #59697e;
+  --hw-pill-bg: #eef2f6;
+  --hw-pill-fg: #050608;
+
+  /* signal colours: text/fill tones for the faceplate */
+  --hw-amber: #ff9f1c;
+  --hw-amber-hi: #ffd166;
+  --hw-amber-dim: #332107;
+  --hw-cyan: #38d9ff;
+  --hw-cyan-hi: #ccf5ff;
+  --hw-cyan-dim: #082733;
+  --hw-violet: #c77dff;
+  --hw-violet-hi: #edd3ff;
+  --hw-violet-dim: #241336;
+  --hw-coral: #ff7a59;
+  --hw-coral-hi: #ffd4c9;
+  --hw-coral-dim: #3a160e;
+
+  /* glass: always dark */
+  --hw-glass: #030508;
+  --hw-glass-line: #2d3c50;
+  --hw-glass-ink: #eef2f6;
+  --hw-glass-amber: #ffd166;
+  --hw-glass-cyan: #38d9ff;
+  --hw-glass-violet: #c77dff;
+  --hw-glass-coral: #ff9a80;
+
+  /* keys, buttons, rails */
+  --hw-key-top: #1c2430;
+  --hw-key-bot: #121821;
+  --hw-key-line: #3c4c62;
+  --hw-key-edge: #242f3e;
+  --hw-key-text: #eef2f6;
+  --hw-rail-top: #161c25;
+  --hw-rail-bot: #0d1118;
+  --hw-rail-line: #2d394a;
+  --hw-seam-top: #040508;
+  --hw-seam-mid: #232d3b;
+  --hw-brass: #b08d57;
+  --hw-brass-hi: #e0c283;
+
+  /* knob caps: dark Bakelite in both themes */
+  --hw-cap-hi: #6b7686;
+  --hw-cap-mid: #262d38;
+  --hw-cap-lo: #0a0c10;
+  --hw-knob-track: #263140;
+  --hw-pointer: #f4f7fb;
+
+  /* focus */
+  --hw-focus: #ffffff;
+  --hw-focus-halo: #000000;
+
+  /* cables */
+  --hw-cable-audio: var(--hw-amber);
+  --hw-cable-cv: var(--hw-cyan);
+  --hw-cable-pm: var(--hw-violet);
+
+  /* metrics */
+  --hw-rail-h: 44px;
+  --hw-tel-h: 28px;
+  --hw-worm-w: 340px;
+  --hw-seam-w: 4px;
+  --hw-gap: 7px;
+  --hw-target: 24px;
+  --hw-fs: 11px;
+  --hw-fs-lg: 12px;
+  --hw-mono: "Fragment Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --hw-sans: "Atkinson Hyperlegible", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+/* Light: matte cream aluminum, black silkscreen. Text pairs stay >= 4.5:1. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --hw-bg: #e2ded3;
+  --hw-metal: #ebe7dc;
+  --hw-face: #f3efe6;
+  --hw-well: #dcd7ca;
+  --hw-panel: #f6f2e9;
+  --hw-panel-2: #e9e4d8;
+  --hw-brush: rgba(0, 0, 0, 0.02);
+  --hw-sheen: rgba(255, 255, 255, 0.5);
+
+  --hw-ink: #12151a;
+  --hw-silk: #1c2128;
+  --hw-dim: #4d5560;
+  --hw-etch: #bdb7a8;
+  --hw-line: #8d8778;
+  --hw-line-2: #5f5a4e;
+  --hw-line-3: #3f3b33;
+  --hw-pill-bg: #12151a;
+  --hw-pill-fg: #f3efe6;
+
+  --hw-amber: #9e5b00;
+  --hw-amber-hi: #7a4500;
+  --hw-amber-dim: #f3dcae;
+  --hw-cyan: #006899;
+  --hw-cyan-hi: #00486a;
+  --hw-cyan-dim: #cfe8f3;
+  --hw-violet: #6d28d9;
+  --hw-violet-hi: #4c1d95;
+  --hw-violet-dim: #e6dcf7;
+  --hw-coral: #b83a1a;
+  --hw-coral-hi: #7f2610;
+  --hw-coral-dim: #f6d7cc;
+
+  --hw-key-top: #f9f6ef;
+  --hw-key-bot: #e3ded2;
+  --hw-key-line: #8d8778;
+  --hw-key-edge: #b3ad9d;
+  --hw-key-text: #12151a;
+  --hw-rail-top: #f7f3ea;
+  --hw-rail-bot: #e4dfd3;
+  --hw-rail-line: #a29c8c;
+  --hw-seam-top: #b9b3a4;
+  --hw-seam-mid: #f6f2e9;
+  --hw-brass: #8a6a34;
+  --hw-brass-hi: #6a4f20;
+
+  --hw-knob-track: #c4beaf;
+  --hw-focus: #12151a;
+  --hw-focus-halo: #ffffff;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --hw-bg: #e2ded3;
+    --hw-metal: #ebe7dc;
+    --hw-face: #f3efe6;
+    --hw-well: #dcd7ca;
+    --hw-panel: #f6f2e9;
+    --hw-panel-2: #e9e4d8;
+    --hw-brush: rgba(0, 0, 0, 0.02);
+    --hw-sheen: rgba(255, 255, 255, 0.5);
+
+    --hw-ink: #12151a;
+    --hw-silk: #1c2128;
+    --hw-dim: #4d5560;
+    --hw-etch: #bdb7a8;
+    --hw-line: #8d8778;
+    --hw-line-2: #5f5a4e;
+    --hw-line-3: #3f3b33;
+    --hw-pill-bg: #12151a;
+    --hw-pill-fg: #f3efe6;
+
+    --hw-amber: #9e5b00;
+    --hw-amber-hi: #7a4500;
+    --hw-amber-dim: #f3dcae;
+    --hw-cyan: #006899;
+    --hw-cyan-hi: #00486a;
+    --hw-cyan-dim: #cfe8f3;
+    --hw-violet: #6d28d9;
+    --hw-violet-hi: #4c1d95;
+    --hw-violet-dim: #e6dcf7;
+    --hw-coral: #b83a1a;
+    --hw-coral-hi: #7f2610;
+    --hw-coral-dim: #f6d7cc;
+
+    --hw-key-top: #f9f6ef;
+    --hw-key-bot: #e3ded2;
+    --hw-key-line: #8d8778;
+    --hw-key-edge: #b3ad9d;
+    --hw-key-text: #12151a;
+    --hw-rail-top: #f7f3ea;
+    --hw-rail-bot: #e4dfd3;
+    --hw-rail-line: #a29c8c;
+    --hw-seam-top: #b9b3a4;
+    --hw-seam-mid: #f6f2e9;
+    --hw-brass: #8a6a34;
+    --hw-brass-hi: #6a4f20;
+
+    --hw-knob-track: #c4beaf;
+    --hw-focus: #12151a;
+    --hw-focus-halo: #ffffff;
+  }
+}
+
+/* Coarse pointers (fingers) get 44px targets and a taller rail. */
+@media (pointer: coarse) {
+  :root {
+    --hw-target: 44px;
+    --hw-rail-h: 52px;
+    --hw-tel-h: 32px;
+  }
+}
+
+/* =============================================================================
+   CHASSIS: the viewport-locked frame. Rail, deck + docked Worm, telemetry.
+   ============================================================================= */
+
+html:has(.chassis),
+body:has(.chassis) {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--hw-bg);
+}
+
+.chassis {
+  container: chassis / inline-size;
+  position: fixed;
+  inset: 0;
+  width: 100dvw;
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) var(--hw-tel-h);
+  overflow: hidden;
+  box-sizing: border-box;
+  color: var(--hw-ink);
+  font: 400 var(--hw-fs-lg) / 1.25 var(--hw-sans);
+  background:
+    radial-gradient(1100px 260px at 50% 0%, var(--hw-sheen), transparent 65%),
+    repeating-linear-gradient(90deg, var(--hw-brush) 0 1px, transparent 1px 3px),
+    var(--hw-bg);
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.chassis *,
+.chassis *::before,
+.chassis *::after {
+  box-sizing: border-box;
+}
+.chassis [hidden] {
+  display: none !important;
+}
+.chassis input,
+.chassis textarea,
+.chassis [contenteditable],
+.worm-rack,
+.worm-oled,
+.worm-diff,
+.ww-msg,
+.ww-receipt,
+.ww-err,
+#error {
+  -webkit-user-select: text;
+  user-select: text;
+}
+/* the Worm's replies, receipts and errors can be selected and copied; its keys stay keys */
+.worm-rack button,
+.worm-rack .hw-btn,
+#error button {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* ---- top rail ---- */
+
+.rail {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: var(--hw-rail-h);
+  padding: 0 10px;
+  overflow: hidden;
+  font: 700 var(--hw-fs) / 1 var(--hw-mono);
+  background: linear-gradient(180deg, var(--hw-rail-top), var(--hw-rail-bot));
+  border-bottom: 1.5px solid var(--hw-rail-line);
+}
+.rail-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+/* Left and right size to their content; the transport in the middle takes what is left. Only the
+   song's name may shrink (it ellipsizes), so a long name never pushes a key off the rail. */
+.rail-left,
+.rail-right {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+.rail-right {
+  flex-shrink: 0;
+  justify-content: flex-end;
+}
+.rail-center {
+  flex: 1 0 auto;
+  justify-content: center;
+}
+.rail .rail-proj {
+  display: block;
+  flex: 0 1 auto;
+  min-width: 4.5em;
+  max-width: 13em;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rail .side-btn {
+  position: relative;
+}
+.rail-sep {
+  flex: none;
+  width: 1px;
+  height: 22px;
+  background: var(--hw-etch);
+}
+.screw {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1px solid var(--hw-line-2);
+  background: radial-gradient(circle at 35% 35%, var(--hw-cap-hi), var(--hw-cap-lo));
+}
+.brand {
+  flex: none;
+  padding-right: 8px;
+  border-right: 1px solid var(--hw-etch);
+  color: var(--hw-amber);
+  font: 800 12px / 1 var(--hw-mono);
+  letter-spacing: 0.14em;
+}
+
+/* PANIC lives on the rail permanently. Coral + "!" + stripes, never colour alone. */
+.hw-btn.panic {
+  border-color: var(--hw-coral);
+  color: var(--hw-coral-hi);
+  background: repeating-linear-gradient(135deg, var(--hw-coral-dim) 0 4px, transparent 4px 8px), linear-gradient(180deg, var(--hw-key-top), var(--hw-key-bot));
+}
+.hw-btn.panic:active {
+  background: var(--hw-coral);
+  color: #1a0904;
+}
+
+/* ---- side switcher: three backlit mode keys with L/R badges ---- */
+
+.side-bank,
+.page-bank {
+  flex: none;
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--hw-line);
+  border-radius: 5px;
+  background: var(--hw-well);
+}
+.side-btn,
+.page-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: var(--hw-target);
+  min-height: var(--hw-target);
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--hw-dim);
+  font: 700 var(--hw-fs) / 1 var(--hw-mono);
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.side-btn:hover,
+.page-btn:hover {
+  color: var(--hw-ink);
+  border-color: var(--hw-line-2);
+}
+/* left / solo = amber with a solid underline; right = cyan with a double underline */
+.side-btn.active,
+.page-btn.active {
+  background: var(--hw-amber-dim);
+  border-color: var(--hw-amber);
+  color: var(--hw-amber-hi);
+  box-shadow: inset 0 -2px 0 var(--hw-amber);
+}
+.side-btn.active-r {
+  background: var(--hw-cyan-dim);
+  border-color: var(--hw-cyan);
+  color: var(--hw-cyan-hi);
+  box-shadow: inset 0 -4px 0 -1px var(--hw-cyan), inset 0 -2px 0 var(--hw-cyan);
+}
+.side-tag {
+  padding: 2px 4px;
+  border-radius: 2px;
+  background: var(--hw-ink);
+  color: var(--hw-bg);
+  font: 800 11px / 1 var(--hw-mono);
+}
+
+/* ---- telemetry strip ---- */
+
+.telemetry {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 0 10px;
+  overflow: hidden;
+  font: 400 var(--hw-fs) / 1 var(--hw-mono);
+  color: var(--hw-dim);
+  background: var(--hw-metal);
+  border-top: 1px solid var(--hw-line);
+}
+.tel-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  white-space: nowrap;
+}
+.tel-status {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--hw-ink);
+}
+/* "why can't I patch there" reasons arrive here, always with a leading "!" */
+.tel-status.is-warn {
+  color: var(--hw-coral-hi);
+}
+.tel-chip {
+  padding: 3px 6px;
+  border: 1px solid var(--hw-cyan);
+  border-radius: 3px;
+  background: var(--hw-cyan-dim);
+  color: var(--hw-cyan-hi);
+  font-size: var(--hw-fs);
+  white-space: nowrap;
+}
+.klont-dot {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--hw-amber-hi) 0%, var(--hw-amber) 55%, var(--hw-cyan) 100%);
+  box-shadow: 0 0 7px var(--hw-amber);
+}
+
+/* ---- body: deck + docked worm rack (never overlapping) ---- */
+
+.body-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.body-grid.worm-docked {
+  grid-template-columns: minmax(0, 1fr) var(--hw-worm-w);
+}
+
+.deck {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--hw-face);
+}
+/* The ratio is the left pane's share of what is left after the seam. */
+.deck[data-mode="dual"] {
+  grid-template-columns: calc((100% - var(--hw-seam-w)) * var(--hw-split, 0.5)) var(--hw-seam-w) minmax(0, 1fr);
+}
+.deck > .pane {
+  grid-row: 1;
+}
+.deck > .pane[data-pos="solo"] {
+  grid-column: 1 / -1;
+}
+.deck > .pane[data-pos="left"] {
+  grid-column: 1;
+}
+.deck > .pane[data-pos="right"] {
+  grid-column: 3;
+}
+
+/* Each side is its own container, so its faceplate adapts to full vs half width. */
+.pane {
+  container: pane / inline-size;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* the draggable seam: a 4px anodized strip with a generous invisible hit area */
+.seam {
+  grid-row: 1;
+  grid-column: 2;
+  position: relative;
+  z-index: 20;
+  cursor: col-resize;
+  touch-action: none;
+  background: linear-gradient(90deg, var(--hw-seam-top), var(--hw-seam-mid) 50%, var(--hw-seam-top));
+  border-left: 1px solid var(--hw-line-2);
+}
+.seam::before {
+  content: "";
+  position: absolute;
+  inset: 0 calc((var(--hw-target) - var(--hw-seam-w)) / -2);
+}
+.seam::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 2px;
+  height: 28px;
+  transform: translate(-50%, -50%);
+  border-radius: 1px;
+  background: repeating-linear-gradient(180deg, var(--hw-ink) 0 3px, transparent 3px 6px);
+  opacity: 0.55;
+}
+.seam:hover,
+.seam.is-dragging {
+  background: var(--hw-amber);
+}
+.seam:hover::after,
+.seam.is-dragging::after {
+  opacity: 1;
+  background: repeating-linear-gradient(180deg, var(--hw-bg) 0 3px, transparent 3px 6px);
+}
+.chassis.is-seam-drag .pane {
+  pointer-events: none;
+}
+.chassis.is-seam-drag {
+  cursor: col-resize;
+}
+
+/* Worm rack: a docked co-processor bay. Dark glass in both themes. */
+.worm-rack {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: #080a10;
+  border-left: 2px solid var(--hw-violet);
+  color: #e2daf0;
+}
+.worm-rack.hidden {
+  display: none;
+}
+.worm-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 8px;
+  background: linear-gradient(180deg, #1d122b, #110b19);
+  border-bottom: 1px solid #482d69;
+  color: #edd3ff;
+  font: 800 var(--hw-fs-lg) / 1 var(--hw-mono);
+}
+.worm-diag {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  background: #05070b;
+  border-bottom: 1px solid #242e3f;
+  color: var(--hw-glass-cyan);
+  font: 400 var(--hw-fs) / 1.25 var(--hw-mono);
+}
+.worm-oled {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 8px;
+  overflow: hidden;
+  background: #04060a;
+  font: 400 var(--hw-fs-lg) / 1.4 var(--hw-mono);
+  color: #e2daf0;
+}
+.worm-diff {
+  padding: 6px 8px;
+  border: 1px solid #354c61;
+  border-radius: 5px;
+  background: #090d14;
+  color: var(--hw-glass-cyan);
+  font: 400 var(--hw-fs) / 1.4 var(--hw-mono);
+}
+.worm-keys {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 6px 8px;
+  background: #0d0a14;
+  border-top: 1px solid #2b233a;
+}
+.worm-cmd {
+  display: flex;
+  gap: 4px;
+  padding: 6px 8px;
+  background: #07090e;
+  border-top: 1px solid #283345;
+}
+.worm-cmd input,
+.hw-input {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: var(--hw-target);
+  padding: 4px 8px;
+  border: 1px solid var(--hw-line-2);
+  border-radius: 4px;
+  background: var(--hw-glass);
+  color: var(--hw-glass-ink);
+  font: 400 var(--hw-fs-lg) / 1.2 var(--hw-mono);
+}
+/* the Worm's keys are violet when lit, and carry a diagonal hatch so colour is never alone */
+.worm-rack .hw-btn.on,
+.hw-btn.violet-on {
+  border-color: var(--hw-violet);
+  background: repeating-linear-gradient(135deg, rgba(199, 125, 255, 0.18) 0 3px, transparent 3px 7px), linear-gradient(180deg, #351a4e, #200f30);
+  color: #edd3ff;
+}
+
+/* =============================================================================
+   PRIMITIVES
+   ============================================================================= */
+
+/* ---- backlit push buttons ---- */
+.hw-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex: none;
+  min-width: var(--hw-target);
+  min-height: var(--hw-target);
+  padding: 0 10px;
+  border: 1px solid var(--hw-key-line);
+  border-bottom-color: var(--hw-key-edge);
+  border-radius: 4px;
+  background: linear-gradient(180deg, var(--hw-key-top) 0%, var(--hw-key-bot) 100%);
+  box-shadow: inset 0 1px 0 var(--hw-sheen);
+  color: var(--hw-key-text);
+  font: 700 var(--hw-fs) / 1 var(--hw-mono);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.hw-btn:hover {
+  border-color: var(--hw-amber);
+}
+.hw-btn:active,
+.hw-btn.is-down {
+  transform: translateY(1px);
+  box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.45);
+}
+.hw-btn:disabled,
+.hw-btn[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+  border-style: dashed;
+}
+.hw-btn.on {
+  background: linear-gradient(180deg, var(--hw-amber-dim), var(--hw-amber-dim));
+  border-color: var(--hw-amber);
+  color: var(--hw-amber-hi);
+  box-shadow: inset 0 0 0 1px var(--hw-amber);
+}
+.hw-btn.cyan-on {
+  background: var(--hw-cyan-dim);
+  border-color: var(--hw-cyan);
+  color: var(--hw-cyan-hi);
+  box-shadow: inset 0 0 0 1px var(--hw-cyan);
+}
+/* record: coral + filled "●" in the label + stripes */
+.hw-btn.rec-on {
+  background: repeating-linear-gradient(135deg, var(--hw-coral) 0 2px, transparent 2px 7px), var(--hw-coral-dim);
+  border-color: var(--hw-coral);
+  color: var(--hw-coral-hi);
+  box-shadow: inset 0 0 0 1px var(--hw-coral);
+}
+.hw-btn.sm {
+  padding: 0 7px;
+}
+.hw-btn.wide {
+  flex: 1 1 0;
+}
+
+/* the little backlight: lit = filled + glow, unlit = hollow ring */
+.led {
+  flex: none;
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+}
+.on > .led,
+.cyan-on > .led,
+.violet-on > .led,
+.rec-on > .led,
+.led.lit {
+  background: currentColor;
+  box-shadow: 0 0 6px currentColor;
+}
+.led.sq {
+  border-radius: 1px;
+}
+
+/* ---- segmented toggles (3-way switches, mode selectors) ---- */
+.seg-mini {
+  display: inline-flex;
+  flex: none;
+  overflow: hidden;
+  border: 1px solid var(--hw-line-2);
+  border-radius: 4px;
+}
+.seg-mini > button {
+  min-width: var(--hw-target);
+  min-height: var(--hw-target);
+  padding: 0 8px;
+  border: 0;
+  border-right: 1px solid var(--hw-line);
+  background: var(--hw-well);
+  color: var(--hw-dim);
+  font: 700 var(--hw-fs) / 1 var(--hw-mono);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.seg-mini > button:last-child {
+  border-right: 0;
+}
+.seg-mini > button:hover {
+  color: var(--hw-ink);
+}
+.seg-mini > button.on,
+.seg-mini > button[aria-pressed="true"],
+.seg-mini > button[aria-checked="true"] {
+  background: var(--hw-ink);
+  color: var(--hw-pill-fg);
+  box-shadow: inset 0 -3px 0 var(--hw-amber);
+}
+
+/* ---- OLED: recessed glass readouts ---- */
+.oled {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  min-height: var(--hw-target);
+  padding: 3px 8px;
+  border: 1px solid var(--hw-glass-line);
+  border-radius: 4px;
+  background: var(--hw-glass);
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.85);
+  color: var(--hw-glass-amber);
+  font: 700 var(--hw-fs-lg) / 1.1 var(--hw-mono);
+  white-space: nowrap;
+}
+.oled.cyan {
+  color: var(--hw-glass-cyan);
+}
+.oled.violet {
+  color: var(--hw-glass-violet);
+}
+.oled.dim {
+  color: #8a9ab0;
+}
+/* warnings on glass carry "!" in their text and a dashed edge */
+.oled.warn {
+  color: var(--hw-glass-coral);
+  border: 1px dashed var(--hw-coral);
+}
+.oled.fill {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* ---- hardware sections, silkscreen compartment frames ---- */
+.hw-section {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1.5px solid var(--hw-line);
+  border-radius: 9px;
+  background: var(--hw-panel);
+}
+.sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--hw-etch);
+  background: var(--hw-panel-2);
+  color: var(--hw-silk);
+  font: 800 var(--hw-fs) / 1 var(--hw-mono);
+  letter-spacing: 0.08em;
+}
+.hw-etch {
+  height: 1px;
+  background: var(--hw-etch);
+}
+
+/* the Pulsar-23 module box: crisp silkscreen rectangle + inverted pill label on its edge */
+.mod-box {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  gap: 4px;
+  min-width: 0;
+  min-height: 0;
+  padding: 7px 8px 17px;
+  border: 1.5px solid var(--hw-silk);
+  border-radius: 12px;
+  background: var(--hw-face);
+  cursor: pointer;
+}
+.mod-box > .mod-pill {
+  position: absolute;
+  bottom: -9px;
+  left: 50%;
+  z-index: 3;
+  transform: translateX(-50%);
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: var(--hw-pill-bg);
+  color: var(--hw-pill-fg);
+  font: 800 var(--hw-fs) / 1 var(--hw-mono);
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.mod-pill.top {
+  top: -9px;
+  bottom: auto;
+}
+.mod-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  color: var(--hw-dim);
+  font: 700 var(--hw-fs) / 1 var(--hw-mono);
+}
+.mod-box:hover {
+  border-color: var(--hw-ink);
+}
+.mod-box.selected-mod {
+  border-color: var(--hw-amber);
+  box-shadow: inset 0 0 14px color-mix(in srgb, var(--hw-amber) 18%, transparent);
+}
+/* engraved corner brackets: four crisp L-shaped ticks just outside the box. Shape, not colour. */
+.mod-box.selected-mod::before {
+  --c: var(--hw-amber-hi);
+  --t: 2px;
+  --l: 13px;
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 14px;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--c), var(--c)) top left / var(--l) var(--t) no-repeat,
+    linear-gradient(var(--c), var(--c)) top left / var(--t) var(--l) no-repeat,
+    linear-gradient(var(--c), var(--c)) top right / var(--l) var(--t) no-repeat,
+    linear-gradient(var(--c), var(--c)) top right / var(--t) var(--l) no-repeat,
+    linear-gradient(var(--c), var(--c)) bottom left / var(--l) var(--t) no-repeat,
+    linear-gradient(var(--c), var(--c)) bottom left / var(--t) var(--l) no-repeat,
+    linear-gradient(var(--c), var(--c)) bottom right / var(--l) var(--t) no-repeat,
+    linear-gradient(var(--c), var(--c)) bottom right / var(--t) var(--l) no-repeat;
+}
+/* the textual bracket, for places that cannot draw (menu items, OLED text) */
+.bracket::before {
+  content: "⌜ ";
+  color: var(--hw-amber-hi);
+}
+.mod-box.violet-hl {
+  border-color: var(--hw-violet);
+  box-shadow: inset 0 0 14px color-mix(in srgb, var(--hw-violet) 20%, transparent);
+}
+/* a removed module leaves an empty silkscreen socket: spatial memory */
+.mod-box.vacant {
+  border-style: dashed;
+  border-color: var(--hw-etch);
+  background: transparent;
+  color: var(--hw-dim);
+  opacity: 0.75;
+}
+.mod-box.bypassed {
+  background: repeating-linear-gradient(135deg, var(--hw-etch) 0 1px, transparent 1px 7px), var(--hw-face);
+}
+
+/* ---- jacks: the shape tells the signal type ---- */
+.jack-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  color: var(--hw-silk);
+  font: 700 var(--hw-fs) / 1 var(--hw-mono);
+}
+.jack-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.jack-tri {
+  color: var(--hw-dim);
+  font-size: 11px;
+}
+.jack {
+  position: relative;
+  z-index: 8;
+  flex: none;
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  margin: 0;
+  appearance: none;
+  border: 1.5px solid var(--hw-ink);
+  border-radius: 50%;
+  background: var(--hw-bg);
+  cursor: pointer;
+  transition: transform 80ms, box-shadow 110ms;
+}
+/* an invisible halo makes a 14px socket a 26px target; knobs and jacks beat cables to pointers */
+.jack::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+.jack::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: transparent;
+}
+.jack:hover {
+  border-color: var(--hw-amber);
+}
+.jack.mini {
+  width: 11px;
+  height: 11px;
+  border-width: 1.3px;
+}
+/* CV: a diamond */
+.jack.cv-sock {
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  transform: rotate(45deg);
+}
+.jack.cv-sock::after {
+  border-radius: 1px;
+  inset: 2px;
+}
+/* audio-rate PM: concentric rings */
+.jack.pm {
+  border-color: var(--hw-violet);
+  box-shadow: inset 0 0 0 2px var(--hw-bg), inset 0 0 0 3.5px var(--hw-violet);
+}
+/* 16-pin VOWEL bus: a wide striped multi-contact socket */
+.jack.vowel-bus {
+  width: 24px;
+  height: 12px;
+  border-radius: 2px;
+  border-color: var(--hw-cyan);
+  background: repeating-linear-gradient(90deg, var(--hw-cyan) 0 1.5px, var(--hw-bg) 1.5px 3.5px);
+}
+.jack.vowel-bus::after {
+  display: none;
+}
+.jack.patched-audio {
+  border-color: var(--hw-amber);
+  box-shadow: 0 0 7px var(--hw-amber);
+}
+.jack.patched-audio::after {
+  background: var(--hw-amber);
+}
+.jack.patched-cv {
+  border-color: var(--hw-cyan);
+  box-shadow: 0 0 7px var(--hw-cyan);
+}
+.jack.patched-cv::after {
+  background: var(--hw-cyan);
+}
+.jack.patched-pm {
+  border-color: var(--hw-violet);
+  box-shadow: inset 0 0 0 2px var(--hw-bg), inset 0 0 0 3.5px var(--hw-violet), 0 0 8px var(--hw-violet);
+}
+.jack.patched-pm::after {
+  background: var(--hw-violet);
+}
+/* patching: armed source, compatible targets, incompatible target (crossed socket) */
+.jack.armed-src {
+  border-color: var(--hw-ink);
+  box-shadow: 0 0 0 2px var(--hw-cyan), 0 0 12px var(--hw-cyan);
+}
+.jack.valid-tgt {
+  border-color: var(--hw-cyan);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--hw-cyan) 50%, transparent), 0 0 10px var(--hw-cyan);
+}
+.jack.valid-tgt-audio {
+  border-color: var(--hw-amber);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--hw-amber) 55%, transparent), 0 0 10px var(--hw-amber);
+}
+.jack.invalid-tgt {
+  opacity: 0.55;
+  border-color: var(--hw-coral);
+  background: linear-gradient(45deg, transparent 43%, var(--hw-coral) 43% 57%, transparent 57%), linear-gradient(-45deg, transparent 43%, var(--hw-coral) 43% 57%, transparent 57%), var(--hw-bg);
+}
+
+/* ---- cable overlay (SVG). Audio = solid, CV = dashed, PM = long dash + glow ---- */
+.cable-svg {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.cable-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 12;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+.cable-path {
+  fill: none;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+.cable-audio {
+  stroke: var(--hw-cable-audio);
+  stroke-width: 3;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.7));
+}
+.cable-cv {
+  stroke: var(--hw-cable-cv);
+  stroke-width: 2.2;
+  stroke-dasharray: 7 3;
+  opacity: 0.92;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.7));
+}
+.cable-pm {
+  stroke: var(--hw-cable-pm);
+  stroke-width: 2.6;
+  stroke-dasharray: 14 2.5 2 2.5;
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--hw-violet) 60%, transparent));
+}
+.cable-selected {
+  stroke-width: 4 !important;
+  opacity: 1 !important;
+  filter: drop-shadow(0 0 7px currentColor);
+}
+.cable-dim {
+  opacity: 0.22;
+}
+.cable-ghost {
+  fill: none;
+  stroke: var(--hw-ink);
+  stroke-width: 2;
+  stroke-dasharray: 2 5;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+/* plugs: circle (audio), diamond (CV), double ring (PM) */
+.plug-audio {
+  fill: var(--hw-cable-audio);
+  stroke: var(--hw-bg);
+  stroke-width: 1.5;
+}
+.plug-cv {
+  fill: var(--hw-cable-cv);
+  stroke: var(--hw-bg);
+  stroke-width: 1.5;
+}
+.plug-pm {
+  fill: none;
+  stroke: var(--hw-cable-pm);
+  stroke-width: 2;
+}
+/* live signal glow: set --live (0..1) from M_ROUTES; the pulse is off with reduced motion */
+.cable-live {
+  stroke-opacity: calc(0.6 + var(--live, 0) * 0.4);
+}
+@keyframes hw-pulse {
+  0%,
+  100% {
+    opacity: 0.75;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.cable-live.is-sounding {
+  animation: hw-pulse 1.2s ease-in-out infinite;
+}
+
+/* ---- the shaper drawer: lower ~30% of Patch, temporary, never over the Worm ---- */
+.shaper-drawer {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  z-index: 15;
+  height: clamp(150px, 30%, 250px);
+  display: grid;
+  grid-template-columns: minmax(150px, 1.3fr) auto minmax(0, 2fr) minmax(112px, 0.8fr);
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--hw-cyan);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--hw-metal) 98%, transparent);
+  box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.55);
+  font-family: var(--hw-mono);
+}
+.shaper-drawer.hidden {
+  display: none;
+}
+.shaper-curve-box {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--hw-glass-line);
+  border-radius: 5px;
+  background: var(--hw-glass);
+}
+.shaper-pill {
+  min-width: var(--hw-target);
+  min-height: var(--hw-target);
+  padding: 0 8px;
+  border: 1px solid var(--hw-line-2);
+  border-radius: 4px;
+  background: var(--hw-panel-2);
+  color: var(--hw-ink);
+  font: 700 var(--hw-fs) / 1 var(--hw-mono);
+  cursor: pointer;
+}
+.shaper-pill.on {
+  background: var(--hw-cyan-dim);
+  border-color: var(--hw-cyan);
+  color: var(--hw-cyan-hi);
+  box-shadow: inset 0 -2px 0 var(--hw-cyan);
+}
+
+/* =============================================================================
+   KNOBS (knob.ts): knurled Bakelite caps, value arc, cyan reach arc, live dot
+   ============================================================================= */
+
+.hw-knob {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.hw-knob__slider {
+  position: relative;
+  flex: none;
+  border-radius: 50%;
+  cursor: ns-resize;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+/* hit halo: trim pots (28px) still reach the 24px minimum, and fingers get 44px */
+.hw-knob__slider::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+}
+.hw-knob__dial {
+  position: relative;
+  display: block;
+}
+.hw-knob__svg {
+  display: block;
+  overflow: visible;
+}
+.hw-knob__track {
+  fill: none;
+  stroke: var(--hw-knob-track);
+}
+.hw-knob__val {
+  fill: none;
+  stroke: var(--hw-ink);
+  stroke-linecap: round;
+}
+.hw-knob__mod {
+  fill: none;
+  stroke: var(--hw-cyan);
+  stroke-linecap: butt;
+}
+.hw-knob__cap-rim {
+  fill: #05070a;
+  stroke: rgba(255, 255, 255, 0.14);
+  stroke-width: 0.8;
+}
+.hw-knob__cap {
+  stroke: #05070a;
+  stroke-width: 0.8;
+}
+.hw-knob__knurl {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.13);
+}
+.hw-knob__shine {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.08);
+  stroke-width: 0.8;
+}
+.hw-knob__pointer line {
+  stroke: var(--hw-pointer);
+}
+.hw-knob__live {
+  fill: #e9fbff;
+  stroke: #04141c;
+  stroke-width: 1;
+}
+.hw-knob__label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--hw-silk);
+  font: 700 var(--hw-fs) / 1 var(--hw-mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.hw-knob__labrow {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 3px;
+  max-width: 100%;
+}
+.hw-knob__own {
+  color: var(--hw-dim);
+  font: 700 var(--hw-fs) / 1 var(--hw-mono);
+}
+.hw-knob[data-own="mod"] .hw-knob__own {
+  color: var(--hw-cyan);
+}
+.hw-knob[data-own="override"] .hw-knob__own,
+.hw-knob[data-own="stored"] .hw-knob__own {
+  color: var(--hw-amber-hi);
+}
+.hw-knob[data-own="rec"] .hw-knob__own {
+  color: var(--hw-coral);
+}
+.hw-knob__out {
+  min-width: 5ch;
+  padding: 1px 3px;
+  border-radius: 3px;
+  color: var(--hw-amber-hi);
+  font: 700 var(--hw-fs) / 1.1 var(--hw-mono);
+  text-align: center;
+  white-space: nowrap;
+}
+/* the readout becomes recessed glass while you are touching the knob */
+.hw-knob:hover .hw-knob__out,
+.hw-knob.is-dragging .hw-knob__out,
+.hw-knob:focus-within .hw-knob__out {
+  background: var(--hw-glass);
+  color: var(--hw-glass-amber);
+  box-shadow: inset 0 0 0 1px var(--hw-glass-line);
+}
+.hw-knob__badge,
+.hw-knob__macro {
+  position: absolute;
+  z-index: 2;
+  padding: 1px 3px;
+  border: 1px solid var(--hw-glass-line);
+  border-radius: 6px;
+  background: var(--hw-glass);
+  font: 700 var(--hw-fs) / 1 var(--hw-mono);
+  pointer-events: none;
+}
+.hw-knob__badge {
+  top: -5px;
+  right: -9px;
+  color: var(--hw-glass-cyan);
+}
+/* macro tick: a square tag, a different shape from the round badge */
+.hw-knob__macro {
+  top: -5px;
+  left: -9px;
+  border-radius: 2px;
+  color: var(--hw-glass-amber);
+}
+.hw-knob__jack {
+  margin-bottom: 1px;
+}
+.hw-knob.is-hl .hw-knob__slider {
+  outline: 2px dashed var(--hw-amber);
+  outline-offset: 3px;
+}
+.hw-knob--hero .hw-knob__out {
+  font-size: var(--hw-fs-lg);
+}
+@media (pointer: coarse) {
+  .hw-knob__slider::before {
+    inset: -8px;
+  }
+}
+
+/* =============================================================================
+   DISPLAYS: scope + spectral bars (scope.ts)
+   ============================================================================= */
+
+.hw-scope,
+.scope-oled {
+  position: relative;
+  min-height: 36px;
+  overflow: hidden;
+  border: 1px solid var(--hw-glass-line);
+  border-radius: 4px;
+  background: #020406;
+  box-shadow: inset 0 1px 5px rgba(0, 0, 0, 0.9);
+}
+.hw-scope__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.hw-scope__tag {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  color: var(--hw-glass-cyan);
+  font: 700 var(--hw-fs) / 1 var(--hw-mono);
+  pointer-events: none;
+}
+
+.hw-bars {
+  --hw-bars-h: 34px;
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  height: var(--hw-bars-h);
+  min-width: 0;
+  padding: 3px;
+  border: 1px solid var(--hw-glass-line);
+  border-radius: 4px;
+  background: var(--hw-glass);
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.85);
+}
+.hw-bars--edit {
+  cursor: crosshair;
+  touch-action: none;
+  min-height: var(--hw-target);
+}
+.hw-bars__bar {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--hw-glass-line) 35%, transparent);
+}
+.hw-bars__fill {
+  display: block;
+  width: 100%;
+  height: 0;
+  border-radius: 1px 1px 0 0;
+  background: var(--hw-glass-ink);
+  opacity: 0.9;
+}
+.hw-bars.is-drawing .hw-bars__fill {
+  background: var(--hw-glass-amber);
+}
+.hw-bars__bar:focus-visible {
+  outline: 2px solid var(--hw-focus);
+  outline-offset: 1px;
+  z-index: 2;
+}
+
+/* =============================================================================
+   MAIN SIDE PRIMITIVES
+   ============================================================================= */
+
+/* 8 permanent recessed layer slots */
+.layer-slots {
+  flex: 1 1 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: repeat(8, minmax(0, 1fr));
+  gap: 3px;
+  padding: 5px;
+}
+.layer-slot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--hw-target);
+  padding: 0 6px;
+  border: 1px solid var(--hw-etch);
+  border-radius: 4px;
+  background: var(--hw-well);
+  color: var(--hw-ink);
+  font: 700 var(--hw-fs-lg) / 1 var(--hw-mono);
+  cursor: pointer;
+}
+.layer-slot.sel {
+  background: var(--hw-amber-dim);
+  border-color: var(--hw-amber);
+  color: var(--hw-amber-hi);
+  box-shadow: inset 3px 0 0 var(--hw-amber);
+}
+/* empty sockets: dashed, with a "+" */
+.layer-slot.blank {
+  border-style: dashed;
+  background: transparent;
+  color: var(--hw-dim);
+  font-weight: 400;
+}
+.layer-slot.blank:hover {
+  border-color: var(--hw-line-3);
+  color: var(--hw-ink);
+}
+.mute-mini {
+  padding: 3px 5px;
+  border: 1px solid var(--hw-line-2);
+  border-radius: 2px;
+  background: var(--hw-panel-2);
+  color: var(--hw-dim);
+  font: 800 var(--hw-fs) / 1 var(--hw-mono);
+}
+/* muted: coral diagonal stripes AND the "M" stays readable */
+.mute-mini.on {
+  border-color: var(--hw-coral);
+  background: repeating-linear-gradient(135deg, var(--hw-coral-dim) 0 3px, transparent 3px 6px), var(--hw-panel-2);
+  color: var(--hw-coral-hi);
+}
+
+/* segment LED meter (not a smooth bar): a hardware ladder */
+.led-meter {
+  --segs: 10;
+  position: relative;
+  flex: none;
+  width: 34px;
+  height: 7px;
+  overflow: hidden;
+  border-radius: 1px;
+  background: var(--hw-well);
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 3px, transparent 3px 4px);
+  mask: repeating-linear-gradient(90deg, #000 0 3px, transparent 3px 4px);
+}
+.led-meter > i {
+  display: block;
+  height: 100%;
+  background: var(--hw-amber);
+}
+.led-meter.hot > i {
+  background: repeating-linear-gradient(135deg, var(--hw-coral) 0 2px, var(--hw-coral-hi) 2px 4px);
+}
+
+/* A..H section bank */
+.sec-bank {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 7px;
+  border-bottom: 1px solid var(--hw-etch);
+  background: var(--hw-metal);
+  font: 700 var(--hw-fs) / 1 var(--hw-mono);
+}
+.sec-pad {
+  min-width: var(--hw-target);
+  min-height: var(--hw-target);
+  padding: 0 9px;
+  border: 1px solid var(--hw-line);
+  border-radius: 3px;
+  background: var(--hw-panel-2);
+  color: var(--hw-dim);
+  font: 800 var(--hw-fs) / 1 var(--hw-mono);
+  cursor: pointer;
+}
+.sec-pad:hover {
+  color: var(--hw-ink);
+  border-color: var(--hw-line-3);
+}
+.sec-pad.on {
+  background: var(--hw-amber-dim);
+  border-color: var(--hw-amber);
+  color: var(--hw-amber-hi);
+  box-shadow: inset 0 -3px 0 var(--hw-amber);
+}
+
+/* the track OLED area */
+.track-oled {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--hw-glass);
+  border: 1px solid var(--hw-glass-line);
+}
+
+/* 16 Elektron-style step keys */
+.step-console {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 7px;
+  border-top: 1.5px solid var(--hw-line);
+  background: var(--hw-metal);
+}
+.step-keys {
+  display: grid;
+  grid-template-columns: repeat(16, minmax(0, 1fr));
+  gap: 3px;
+}
+.step-key {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  min-width: var(--hw-target);
+  height: clamp(32px, 5.4dvh, 46px);
+  min-height: var(--hw-target);
+  padding: 4px 0;
+  border: 1px solid var(--hw-key-line);
+  border-bottom: 2px solid var(--hw-key-edge);
+  border-radius: 4px;
+  background: linear-gradient(180deg, var(--hw-key-top), var(--hw-key-bot));
+  color: var(--hw-dim);
+  font: 800 var(--hw-fs) / 1 var(--hw-mono);
+  cursor: pointer;
+}
+.step-key.beat-head {
+  border-top-color: var(--hw-line-3);
+  border-top-width: 2px;
+}
+.step-key:active {
+  transform: translateY(1px);
+}
+.step-led {
+  width: 12px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--hw-etch);
+}
+.step-key.lit {
+  background: var(--hw-amber-dim);
+  border-color: var(--hw-amber);
+  color: var(--hw-amber-hi);
+}
+.step-key.lit .step-led {
+  background: var(--hw-amber);
+  box-shadow: 0 0 6px var(--hw-amber);
+}
+/* parameter lock: cyan + a notched LED, so it differs from a lit step by shape */
+.step-key.plock {
+  border-color: var(--hw-cyan);
+  box-shadow: inset 0 0 8px color-mix(in srgb, var(--hw-cyan) 30%, transparent);
+}
+.step-key.plock .step-led {
+  height: 6px;
+  width: 6px;
+  border-radius: 1px;
+  transform: rotate(45deg);
+  background: var(--hw-cyan);
+  box-shadow: 0 0 6px var(--hw-cyan);
+}
+.step-key.playhead {
+  outline: 2px solid var(--hw-ink);
+  outline-offset: 1px;
+}
+
+/* state pads and macro grids */
+.state-pads {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3px;
+}
+.state-pad {
+  min-height: var(--hw-target);
+  padding: 4px 2px;
+  border: 1px solid var(--hw-line-2);
+  border-radius: 4px;
+  background: linear-gradient(180deg, var(--hw-key-top), var(--hw-key-bot));
+  color: var(--hw-dim);
+  font: 700 var(--hw-fs) / 1 var(--hw-mono);
+  text-align: center;
+  cursor: pointer;
+}
+.state-pad.on {
+  background: var(--hw-amber-dim);
+  border-color: var(--hw-amber);
+  color: var(--hw-amber-hi);
+  box-shadow: inset 0 -3px 0 var(--hw-amber);
+}
+.macro-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px 3px;
+  justify-items: center;
+}
+.blend-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--hw-etch);
+}
+
+/* =============================================================================
+   PERFORM SIDE PRIMITIVES
+   ============================================================================= */
+
+/* brass / silkscreen touch pads: TRIG, HOLD, FRZ */
+.touch-pads {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(48px, 1fr));
+  gap: 6px;
+}
+.touch-pad {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: var(--hw-target);
+  padding: 0 12px;
+  border: 1.5px solid var(--hw-silk);
+  border-radius: 999px;
+  background: radial-gradient(circle at 50% 28%, var(--hw-key-top), var(--hw-key-bot));
+  box-shadow: inset 0 0 0 2px var(--hw-face), inset 0 0 0 3px var(--hw-brass);
+  color: var(--hw-ink);
+  font: 800 var(--hw-fs) / 1 var(--hw-mono);
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  touch-action: none;
+}
+.touch-pad:hover {
+  border-color: var(--hw-amber);
+}
+.touch-pad.on {
+  background: var(--hw-amber-dim);
+  border-color: var(--hw-amber);
+  box-shadow: inset 0 0 0 2px var(--hw-face), inset 0 0 0 3px var(--hw-amber), 0 0 10px color-mix(in srgb, var(--hw-amber) 45%, transparent);
+  color: var(--hw-amber-hi);
+}
+.touch-pad.cyan-on {
+  background: var(--hw-cyan-dim);
+  border-color: var(--hw-cyan);
+  box-shadow: inset 0 0 0 2px var(--hw-face), inset 0 0 0 3px var(--hw-cyan);
+  color: var(--hw-cyan-hi);
+}
+/* FRZ latched: violet with a hatch, since a held vowel is an A/B state */
+.touch-pad.violet-on {
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--hw-violet) 30%, transparent) 0 3px, transparent 3px 7px), var(--hw-violet-dim);
+  border-color: var(--hw-violet);
+  box-shadow: inset 0 0 0 2px var(--hw-face), inset 0 0 0 3px var(--hw-violet);
+  color: var(--hw-violet-hi);
+}
+
+/* scene pads: current = filled + bar, queued = dashed, morphing = progress fill via --prog */
+.scene-pads {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+.scene-pad {
+  position: relative;
+  min-height: max(var(--hw-target), 44px);
+  overflow: hidden;
+  border: 1.5px solid var(--hw-line-2);
+  border-radius: 6px;
+  background: linear-gradient(180deg, var(--hw-key-top), var(--hw-key-bot));
+  color: var(--hw-ink);
+  font: 700 var(--hw-fs-lg) / 1.1 var(--hw-mono);
+  cursor: pointer;
+}
+.scene-pad.current {
+  background: var(--hw-amber-dim);
+  border-color: var(--hw-amber);
+  color: var(--hw-amber-hi);
+  box-shadow: inset 0 -4px 0 var(--hw-amber);
+}
+.scene-pad.queued {
+  border-style: dashed;
+  border-color: var(--hw-cyan);
+  color: var(--hw-cyan-hi);
+}
+.scene-pad.morphing::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 4px;
+  width: calc(var(--prog, 0) * 100%);
+  background: var(--hw-cyan);
+}
+
+/* XY pad */
+.xy-pad {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  margin: 6px;
+  overflow: hidden;
+  border: 1.5px solid var(--hw-line-2);
+  border-radius: 8px;
+  cursor: crosshair;
+  touch-action: none;
+  background:
+    radial-gradient(circle at center, color-mix(in srgb, var(--hw-cyan) 14%, transparent), transparent 65%),
+    linear-gradient(90deg, transparent calc(50% - 0.5px), var(--hw-glass-line) calc(50% - 0.5px), var(--hw-glass-line) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
+    linear-gradient(0deg, transparent calc(50% - 0.5px), var(--hw-glass-line) calc(50% - 0.5px), var(--hw-glass-line) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
+    var(--hw-glass);
+}
+.xy-dot {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  transform: translate(-50%, -50%);
+  border: 2px solid var(--hw-glass-amber);
+  border-radius: 50%;
+  background: rgba(255, 159, 28, 0.45);
+  box-shadow: 0 0 14px var(--hw-amber);
+  pointer-events: none;
+}
+.xy-trail {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* ribbon / mod strip / pressure strip */
+.ribbon-well {
+  position: relative;
+  flex: 1 1 0;
+  width: 100%;
+  min-width: var(--hw-target);
+  overflow: hidden;
+  border: 1.5px solid var(--hw-glass-line);
+  border-radius: 5px;
+  background: var(--hw-glass);
+  cursor: ns-resize;
+  touch-action: none;
+}
+.ribbon-thumb {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  height: 12px;
+  transform: translateY(-50%);
+  border-radius: 3px;
+  background: var(--hw-amber);
+  box-shadow: 0 0 8px var(--hw-amber);
+}
+.ribbon-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  color: var(--hw-silk);
+  font: 700 var(--hw-fs) / 1 var(--hw-mono);
+}
+
+/* authentic overlapping piano: white keys butt together, black keys straddle the boundary.
+   Set --white-n on .piano-wrap, and --at (1..n-1, the boundary index) on each .b-key. */
+.piano-wrap {
+  --white-n: 8;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+.white-keys {
+  display: grid;
+  grid-template-columns: repeat(var(--white-n), minmax(0, 1fr));
+  height: 100%;
+}
+.w-key {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  min-width: var(--hw-target);
+  padding-bottom: 8px;
+  border: 1px solid #59697e;
+  border-top: 0;
+  border-bottom: 4px solid #7d8da3;
+  border-radius: 0 0 6px 6px;
+  background: linear-gradient(180deg, #e8edf3 0%, #c6d0dc 100%);
+  color: #0b0e14;
+  font: 800 var(--hw-fs) / 1 var(--hw-mono);
+  cursor: pointer;
+  touch-action: none;
+}
+.w-key + .w-key {
+  margin-left: -1px;
+}
+.b-key {
+  position: absolute;
+  top: 0;
+  left: calc(var(--at, 1) * 100% / var(--white-n));
+  z-index: 4;
+  width: calc(62% / var(--white-n));
+  min-width: var(--hw-target);
+  height: 62%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  padding-bottom: 6px;
+  border: 1.5px solid #44556d;
+  border-top: 0;
+  border-bottom: 5px solid #040507;
+  border-radius: 0 0 4px 4px;
+  background: linear-gradient(180deg, #232b38 0%, #07090d 100%);
+  color: #eef2f6;
+  font: 700 var(--hw-fs) / 1 var(--hw-mono);
+  cursor: pointer;
+  touch-action: none;
+}
+/* pressed keys fill amber and sink, and gain an outline, so a held note is not a colour alone */
+.w-key:active,
+.w-key.is-down {
+  background: var(--hw-amber);
+  border-color: var(--hw-amber-hi);
+  border-bottom-width: 2px;
+  color: #1a1000;
+  outline: 2px solid var(--hw-ink);
+  outline-offset: -3px;
+}
+.b-key:active,
+.b-key.is-down {
+  background: var(--hw-amber);
+  border-bottom-width: 2px;
+  color: #1a1000;
+  outline: 2px solid var(--hw-ink);
+  outline-offset: -3px;
+}
+.keys-deck {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px;
+  padding: 6px;
+  overflow: hidden;
+  border: 1.5px solid var(--hw-line);
+  border-radius: 9px;
+  background: var(--hw-panel);
+}
+
+/* =============================================================================
+   UTILITIES: page banks, compact/paged visibility, focus, motion
+   ============================================================================= */
+
+/* Hide secondary bays in a half-width pane or a paged viewport; show the bank switcher there. */
+.hw-hide-compact {
+  display: revert;
+}
+.pane[data-compact="true"] .hw-hide-compact {
+  display: none !important;
+}
+.hw-show-compact {
+  display: none !important;
+}
+.pane[data-compact="true"] .hw-show-compact {
+  display: revert !important;
+}
+
+/* silkscreen helpers */
+.silk {
+  color: var(--hw-silk);
+  font: 700 var(--hw-fs) / 1 var(--hw-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.silk-dim {
+  color: var(--hw-dim);
+}
+.hatch-coral {
+  background: repeating-linear-gradient(135deg, var(--hw-coral-dim) 0 3px, transparent 3px 7px);
+}
+
+/* Focus: a solid two-tone ring (readable on both dark and light plates and for low-vision users) */
+.chassis :focus {
+  outline: none;
+}
+.chassis :focus-visible {
+  outline: 2px solid var(--hw-focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--hw-focus-halo);
+}
+.chassis .hw-knob__slider:focus-visible {
+  box-shadow: 0 0 0 2px var(--hw-focus-halo), 0 0 0 4px var(--hw-focus);
+  outline: none;
+}
+.chassis .seam:focus-visible {
+  background: var(--hw-amber);
+  outline-offset: 0;
+}
+
+/* Coarse pointers: every control is a 44px target */
+@media (pointer: coarse) {
+  .jack::before {
+    inset: -15px;
+  }
+  .step-key,
+  .layer-slot,
+  .touch-pad,
+  .hw-btn,
+  .side-btn,
+  .page-btn,
+  .sec-pad,
+  .state-pad,
+  .shaper-pill,
+  .seg-mini > button,
+  .w-key,
+  .b-key {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .oled,
+  .hw-input {
+    min-height: 44px;
+  }
+}
+
+/* =============================================================================
+   RESPONSIVE TIERS (real container queries; no scaling)
+   ============================================================================= */
+
+/* >= 1280: full dual-side split. Rules above are the full layout. */
+
+/* <= 1480: the whole rail (brand, File, song name, MAIN|PATCH|PERFORM|SPLIT, transport, Undo,
+   PANIC, MIC, WORM, Setup, Help) must fit unclipped down to 1280, so keys give up padding first. */
+@container chassis (max-width: 1480px) {
+  .rail {
+    gap: 6px;
+    padding: 0 8px;
+  }
+  .rail-group {
+    gap: 4px;
+  }
+  .rail .hw-btn,
+  .rail .oled {
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+  .rail .side-btn {
+    padding: 0 6px;
+    letter-spacing: 0.02em;
+  }
+  .rail .brand {
+    padding-right: 6px;
+    letter-spacing: 0.1em;
+  }
+  .rail .rail-proj {
+    max-width: 9em;
+  }
+}
+
+/* <= 1179: key words give way to glyphs (PLAY -> ▶, CAP -> ◉, REC -> ●, WORM -> ✦, PANIC -> !,
+   ◫ SPLIT -> ◫). Their accessible names and titles stay, so nothing loses its name. */
+@container chassis (max-width: 1179px) {
+  .rail .rl {
+    display: none;
+  }
+  /* File is only a word: it keeps it */
+  .rail #fileBtn .rl {
+    display: inline;
+  }
+  .rail .side-split > span:last-child {
+    font-size: 0;
+  }
+  .rail .side-split > span:last-child::first-letter {
+    font-size: var(--hw-fs);
+  }
+}
+
+/* 1024..1279: compact banked dual-side split. Tighter rail; optional groups drop out. */
+@container chassis (max-width: 1279px) {
+  .rail {
+    gap: 4px;
+    padding: 0 6px;
+  }
+  .hw-opt-banked {
+    display: none !important;
+  }
+  .rail .brand {
+    letter-spacing: 0.04em;
+  }
+  /* the Worm docks as a slimmer 280px bay so the deck beside it is never crushed */
+  .body-grid.worm-docked {
+    --hw-worm-w: 280px;
+    grid-template-columns: minmax(0, 1fr) var(--hw-worm-w);
+  }
+}
+
+/* < 1024: one clean paged side. No split key, no optional rail groups. */
+@container chassis (max-width: 1023px) {
+  .side-split,
+  .hw-opt-paged {
+    display: none !important;
+  }
+  .rail .screw {
+    display: none;
+  }
+  .rail .brand {
+    letter-spacing: 0;
+  }
+  .rail .side-btn {
+    padding: 0 5px;
+    letter-spacing: 0;
+  }
+  .tel-right {
+    display: none;
+  }
+  /* the Worm slides over the right edge of the one side, full height, instead of squeezing it */
+  .body-grid {
+    position: relative;
+  }
+  .body-grid.worm-docked {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .body-grid.worm-docked > .worm-rack {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    width: min(340px, 92%);
+    box-shadow: -10px 0 28px rgba(0, 0, 0, 0.6);
+  }
+}
+
+/* phones: an open Worm replaces the deck instead of covering it.
+   The rail becomes two deliberate rows of hardware keys, so nothing is ever clipped:
+     row 1  MAIN | PATCH | PERF   PLAY   WORM   Undo   Setup
+     row 2  FILE   BPM   CAP   REC   PANIC   MIC                                     */
+@container chassis (max-width: 719px) {
+  .hw-opt-phone {
+    display: none !important;
+  }
+  .rail {
+    flex-wrap: wrap;
+    align-content: center;
+    gap: 0 4px;
+    height: auto;
+    padding: 3px 4px;
+  }
+  .rail-left,
+  .rail-center,
+  .rail-right {
+    display: contents;
+  }
+  /* the line break between the two rows, doubling as the row gap */
+  .rail::after {
+    content: "";
+    order: 5;
+    flex: 0 0 100%;
+    height: 4px;
+  }
+  .rail .brand,
+  .rail .rail-stepper,
+  .rail .rail-sep {
+    display: none;
+  }
+  .rail .hw-btn,
+  .rail .oled {
+    gap: 3px;
+    padding-left: 4px;
+    padding-right: 4px;
+  }
+  .rail .side-btn {
+    padding: 0 4px;
+  }
+  /* an optional group the phone keeps: tempo stays one tap away */
+  .rail .rail-bpm.hw-opt-paged {
+    display: inline-flex !important;
+  }
+  .rail .side-bank {
+    order: 1;
+  }
+  #play {
+    order: 2;
+  }
+  .rail [data-chassis-action="worm"] {
+    order: 3;
+  }
+  #undo {
+    order: 4;
+  }
+  #setupBtn {
+    order: 4;
+  }
+  #fileBtn {
+    order: 6;
+  }
+  .rail .rail-bpm {
+    order: 7;
+  }
+  #capture {
+    order: 8;
+  }
+  #record {
+    order: 9;
+  }
+  #panicBtn {
+    order: 10;
+  }
+  #micBtn {
+    order: 11;
+  }
+  #helpBtn {
+    display: none;
+  }
+  /* the phone has two rows to spend: PLAY, WORM and PANIC keep their words */
+  .rail #play .rl,
+  .rail [data-chassis-action="worm"] .rl,
+  .rail #panicBtn .rl {
+    display: inline;
+  }
+  /* PERFORM reads PERF here; the full name stays in the accessible name (alt text is empty) */
+  .rail .side-btn[data-chassis-side="perform"] .side-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .rail .side-btn[data-chassis-side="perform"]::after {
+    content: "PERF" / "";
+  }
+  .body-grid.worm-docked {
+    grid-template-columns: 0 minmax(0, 1fr);
+  }
+  .body-grid.worm-docked > .deck {
+    visibility: hidden;
+  }
+  .body-grid.worm-docked > .worm-rack {
+    position: static;
+    width: auto;
+    box-shadow: none;
+    border-left: 0;
+  }
+  .shaper-drawer {
+    grid-template-columns: minmax(0, 1fr) auto;
+    height: clamp(150px, 42%, 260px);
+  }
+  .shaper-drawer > :nth-child(n + 3) {
+    display: none;
+  }
+}
+
+/* very narrow phones (<= 379): Undo drops to the second row and the tempo box gives up its word */
+@container chassis (max-width: 379px) {
+  .rail #undo {
+    order: 12;
+  }
+  .rail .rail-bpm > span {
+    display: none;
+  }
+}
+
+/* the phone rail is two keys tall: overlays that hang below the rail follow it */
+@media (max-width: 719px) {
+  :root {
+    --hw-rail-h: calc(2 * var(--hw-target) + 17px);
+  }
+}
+
+/* inside a pane: a half-width side packs its controls tighter */
+@container pane (max-width: 760px) {
+  .step-keys {
+    gap: 2px;
+  }
+  .macro-grid {
+    gap: 6px 2px;
+  }
+}
+/* too narrow for 16 keys at >= 24px: two rows of eight */
+@container pane (max-width: 560px) {
+  .step-keys {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+  .scene-pads {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* =============================================================================
+   ACCESSIBILITY MODES
+   ============================================================================= */
+
+@media (prefers-reduced-motion: reduce) {
+  .chassis *,
+  .chassis *::before,
+  .chassis *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+  .cable-live.is-sounding {
+    animation: none;
+  }
+  .hw-btn:active,
+  .step-key:active {
+    transform: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .hw-btn,
+  .side-btn,
+  .seg-mini,
+  .mod-box,
+  .layer-slot,
+  .step-key,
+  .touch-pad,
+  .oled {
+    border-color: CanvasText;
+  }
+  .hw-btn.on,
+  .side-btn.active,
+  .side-btn.active-r,
+  .step-key.lit,
+  .touch-pad.on,
+  .layer-slot.sel,
+  .seg-mini > button.on {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .cable-audio,
+  .cable-cv,
+  .cable-pm {
+    stroke: CanvasText;
+  }
+}
