@@ -450,6 +450,7 @@ export interface PatchSideDeps {
   toggleListen: (layerId: string) => void;
   onStatus: (msg: string) => void;
   onInspectMatrix?: () => void;
+  onOpenPresets?: () => void;
 }
 
 type JackDir = 'in' | 'out';
@@ -817,6 +818,7 @@ export class PatchSide {
       p.channel.map((x) => `${x.id}:${x.bypass ? 1 : 0}:${x.path ?? ''}`).join(','),
       p.lfos.map((m) => m.id).join(','),
       this.deps.onInspectMatrix ? 1 : 0,
+      this.deps.onOpenPresets ? 1 : 0,
     ].join('#');
   }
 
@@ -958,8 +960,11 @@ export class PatchSide {
     this.refs.ab = ab;
     const recipes = button('hw-btn sm', 'VOCAL RECIPES ▾', 'Vocal recipes: wire your voice into the patch in one step', (e) => this.openMenu(e.currentTarget as HTMLElement,
       VOCAL_RECIPES.map((r) => ({ label: r.name.toUpperCase(), title: r.blurb, run: () => this.applyRecipe(r.id) }))));
+    const presetsBtn = this.deps.onOpenPresets
+      ? [button('hw-btn sm cyan-on', 'PRESETS', 'Open Preset Library (Demo, Factory, and User folders)', () => this.deps.onOpenPresets?.())]
+      : [];
     const tidy = button('hw-btn sm', 'TIDY', 'Tidy: repack the modules in signal order (forgets vacant sockets)', () => this.tidy());
-    items.push(mutate, ab, recipes, tidy, sep());
+    items.push(mutate, ab, recipes, ...presetsBtn, tidy, sep());
 
     const cost = h('span', 'ps-cost');
     cost.setAttribute('role', 'meter');

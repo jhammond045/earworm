@@ -16,12 +16,21 @@ export interface PresetFile {
   v: 1;
   name: string;
   kind: LayerKind;
+  /** Optional folder name for organizing presets in the library (omitted in factory JSON files). */
+  folder?: string;
   patch: Patch;
   /** Normalized value per key of the patch. */
   values: Record<string, number>;
   macros: number[];
   /** Beat layers: default pitch of the four kit slots; null for melody and texture. */
   kitCents: number[] | null;
+}
+
+/** Trim and sanitize an optional preset folder name (max 48 chars; undefined when empty). */
+export function cleanFolderName(x: unknown): string | undefined {
+  if (typeof x !== 'string') return undefined;
+  const cleaned = x.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 48).trim();
+  return cleaned || undefined;
 }
 
 const set = (s: Record<string, number> | undefined) => Array.from(soundToSet(s));
@@ -84,13 +93,15 @@ export function parsePreset(x: unknown): PresetFile {
     const kc = o.kitCents;
     kitCents = Array.isArray(kc) && kc.length === 4 && kc.every((c) => inUnit(c) && (c as number) >= 0 && (c as number) <= 12000) ? [...(kc as number[])] : fail(`"${name}": a kit needs four slot pitches`);
   }
-  return { format: 'earworm-patch', v: 1, name, kind, patch, values, macros, kitCents };
+  const folder = cleanFolderName(o.folder);
+  return { format: 'earworm-patch', v: 1, name, kind, ...(folder ? { folder } : {}), patch, values, macros, kitCents };
 }
 
 /** The sound of a layer's state as a preset. */
-export function presetFromLayer(l: Layer, st: State, name: string): PresetFile {
+export function presetFromLayer(l: Layer, st: State, name: string, folder?: string): PresetFile {
+  const cleanFolder = cleanFolderName(folder);
   return {
-    format: 'earworm-patch', v: 1, name, kind: l.kind, patch: l.patch,
+    format: 'earworm-patch', v: 1, name, kind: l.kind, ...(cleanFolder ? { folder: cleanFolder } : {}), patch: l.patch,
     values: { ...st.values }, macros: [...st.macros], kitCents: l.kind === 'beat' ? l.kit.map((k) => k.cents) : null,
   };
 }

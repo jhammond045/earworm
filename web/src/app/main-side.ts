@@ -40,6 +40,7 @@ import {
 import { INSTRUMENTS, MAX_CHANNELS, type Instrument } from '../project/types';
 import { captureOf, patchVoices, withInstrument } from '../record/poly';
 import { presetMatches, type PresetFile } from '../presets/presets';
+import type { PresetFolderGroup } from '../presets/library';
 import { compileParamLock, mutateStateValues } from '../synth/recipes';
 import { inputAt, layoutOf } from '../synth/patch';
 import { vocabFromValues } from '../synth/classic';
@@ -309,7 +310,8 @@ export interface MainSideDeps {
   app: App;
   section: () => Section | undefined;
   layer: () => Layer | undefined;
-  presets: () => { factory: PresetFile[]; user: PresetFile[] };
+  presets: () => { demo?: PresetFile[]; factory: PresetFile[]; user: PresetFile[]; groups?: PresetFolderGroup[] };
+  onOpenPresets?: (mode?: 'browse' | 'save') => void;
   onSavePreset: () => void;
   onExportPreset: () => void;
   onImportPreset: (file: File) => void;
@@ -1592,12 +1594,22 @@ export class MainSide {
     // preset row
     const prow = h('div', 'ms-rrow');
     this.presetSel.addEventListener('change', () => this.pickPreset(this.presetSel.value));
-    const imp = h('input', '', undefined, { type: 'file', accept: '.json,application/json', hidden: '', 'aria-label': 'Import a preset file' });
-    imp.addEventListener('change', () => { const f = imp.files?.[0]; imp.value = ''; if (f) this.deps.onImportPreset(f); });
+    const imp = h('input', '', undefined, { type: 'file', accept: '.json,application/json', multiple: '', hidden: '', 'aria-label': 'Upload preset files' });
+    imp.addEventListener('change', () => {
+      const files = imp.files ? Array.from(imp.files) : [];
+      imp.value = '';
+      for (const f of files) this.deps.onImportPreset(f);
+    });
+    const libBtn = hwButton('LIB', 'Open Preset Library (Demo, Factory, and User folders)', () => this.deps.onOpenPresets?.('browse'), 'hw-btn sm cyan-on');
+    const saveBtn = hwButton('SAVE', 'Save this sound as a preset', () => (this.deps.onOpenPresets ? this.deps.onOpenPresets('save') : this.deps.onSavePreset()));
+    const upBtn = hwButton('↑', 'Upload preset file(s)', () => imp.click());
+    upBtn.setAttribute('aria-label', 'Upload preset file');
+    const dnBtn = hwButton('↓', 'Download this sound as a preset file', () => this.deps.onExportPreset());
+    dnBtn.setAttribute('aria-label', 'Download preset file');
     prow.append(
       hwButton('‹', 'Previous preset', () => this.stepPreset(-1)), this.presetSel, hwButton('›', 'Next preset', () => this.stepPreset(1)),
-      hwButton('SAVE', 'Save this sound as a preset', () => this.deps.onSavePreset()), hwButton('IMP', 'Import a preset file', () => imp.click()), imp,
-      hwButton('EXP', 'Export this sound as a preset file', () => this.deps.onExportPreset()),
+      ...(this.deps.onOpenPresets ? [libBtn] : []),
+      saveBtn, upBtn, imp, dnBtn,
     );
     // states
     const ctl = h('div', 'ms-rrow');
@@ -1644,20 +1656,44 @@ export class MainSide {
 
   private fits(p: PresetFile, l: Layer): boolean { return (p.kind === 'beat') === (l.kind === 'beat'); }
 
+  private presetGroups(l: Layer): { label: string; items: { value: string; p: PresetFile }[] }[] {
+    const src = this.deps.presets();
+    if (src.groups) {
+      return src.groups
+        .map((g) => ({
+          label: g.name,
+          items: g.presets.filter((e) => this.fits(e.preset, l)).map((e) => ({ value: e.id, p: e.preset })),
+        }))
+        .filter((g) => g.items.length > 0);
+    }
+    const out: { label: string; items: { value: string; p: PresetFile }[] }[] = [];
+    if (src.demo?.length) {
+      const items = src.demo.map((p, i) => ({ value: `d${i}`, p })).filter((x) => this.fits(x.p, l));
+      if (items.length) out.push({ label: 'Demo', items });
+    }
+    const fac = src.factory.map((p, i) => ({ value: `f${i}`, p })).filter((x) => this.fits(x.p, l));
+    if (fac.length) out.push({ label: 'Factory', items: fac });
+    const byFolder = new Map<string, { value: string; p: PresetFile }[]>();
+    src.user.forEach((p, i) => {
+      if (!this.fits(p, l)) return;
+      const folder = p.folder || 'User';
+      const arr = byFolder.get(folder) ?? [];
+      arr.push({ value: `u${i}`, p });
+      byFolder.set(folder, arr);
+    });
+    for (const [label, items] of byFolder) out.push({ label, items });
+    return out;
+  }
+
   private presetList(l: Layer): { value: string; p: PresetFile }[] {
-    const { factory, user } = this.deps.presets();
-    return [
-      ...factory.map((p, i) => ({ value: `f${i}`, p })),
-      ...user.map((p, i) => ({ value: `u${i}`, p })),
-    ].filter((x) => this.fits(x.p, l));
+    return this.presetGroups(l).flatMap((g) => g.items);
   }
 
   private pickPreset(v: string): void {
     const l = this.lay, st = this.edit;
     if (!l || !st || !v) return;
-    const { factory, user } = this.deps.presets();
-    const p = (v[0] === 'f' ? factory : user)[Number(v.slice(1))];
-    if (p) this.exec('loadPreset', { layer: l.id, state: st.id, preset: p });
+    const found = this.presetList(l).find((x) => x.value === v);
+    if (found) this.exec('loadPreset', { layer: l.id, state: st.id, preset: found.p });
   }
 
   private stepPreset(d: number): void {
@@ -1695,18 +1731,19 @@ export class MainSide {
     const l = this.lay, st = this.edit;
     if (!l || !st) return;
     setText(this.rTitle, l.name.toUpperCase());
-    const list = this.presetList(l);
-    const { factory, user } = this.deps.presets();
-    const sig = `${l.kind}|${factory.length}|${user.map((p) => p.name).join('/')}`;
+    const groups = this.presetGroups(l);
+    const list = groups.flatMap((g) => g.items);
+    const sig = `${l.kind}|${groups.map((g) => `${g.label}:${g.items.map((x) => `${x.value}=${x.p.name}`).join(',')}`).join('|')}`;
     if (sig !== this.presetSig) {
       this.presetSig = sig;
       const custom = new Option('CUSTOM', '');
-      const gf = document.createElement('optgroup');
-      gf.label = 'Factory';
-      const gu = document.createElement('optgroup');
-      gu.label = 'Yours';
-      for (const x of list) (x.value[0] === 'f' ? gf : gu).append(new Option(x.p.name, x.value));
-      this.presetSel.replaceChildren(custom, ...[gf, gu].filter((g) => g.children.length));
+      const optgroups = groups.map((g) => {
+        const og = document.createElement('optgroup');
+        og.label = g.label;
+        for (const x of g.items) og.append(new Option(x.p.name, x.value));
+        return og;
+      });
+      this.presetSel.replaceChildren(custom, ...optgroups);
     }
     const cur = list.find((x) => presetMatches(l, st, x.p))?.value ?? '';
     if (document.activeElement !== this.presetSel && this.presetSel.value !== cur) this.presetSel.value = cur;

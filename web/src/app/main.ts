@@ -44,7 +44,9 @@ import { LESSONS, type Advance, type Lesson } from './tutorials';
 import { KlontGlyph } from './klont-glyph';
 import { recordFromFrame } from './live-ribbon';
 import { songIsEmpty, songSeconds, uploadsToSong } from './mix';
-import { factoryPresets, parsePreset, presetFileName, presetFromLayer, presetMatches, presetText, type PresetFile } from '../presets/presets';
+import { PresetLibrary } from '../presets/library';
+import { presetFileName, presetFromLayer, presetText, type PresetFile } from '../presets/presets';
+import { PresetBrowser } from './preset-browser';
 import { Ribbon } from '../live/ribbon';
 import { placeBubbles } from './help';
 import { isTypingTarget, mountChassis, type ChassisState, type Side } from '../ui/layout';
@@ -104,16 +106,13 @@ async function main(): Promise<void> {
   const db = new ProjectDb(kv);
   const session = new Session(kv, db);
   const app = new App(session);
-  // Presets (stage S3): the factory ones, then the user's own from the settings store.
-  const factory = factoryPresets();
-  let userPresets: PresetFile[] = [];
+  // Presets: folder-grouped Preset Library backed by localStorage (Demo, Factory, User + custom folders).
+  // One-time migration pulls in any legacy presets stored in IndexedDB.
+  const presetLibrary = new PresetLibrary();
   try {
     const saved = (await kv.get('settings', 'presets')) as unknown[] | undefined;
-    userPresets = (saved ?? []).flatMap((x) => { try { return [parsePreset(x)]; } catch { return []; } });
-  } catch { userPresets = []; }
-  const keepPresets = async () => {
-    try { await kv.put('settings', 'presets', userPresets); } catch (e) { app.fail(`The preset could not be saved: ${e instanceof Error ? e.message : String(e)}`); }
-  };
+    if (Array.isArray(saved) && saved.length) presetLibrary.migrateLegacy(saved);
+  } catch { /* ignore legacy storage read error */ }
   app.stopFlushOnHide = flushOnHide(db);
   if (storageNote) app.fail(storageNote);
   const tutorial = new TutorialRunner();
@@ -125,6 +124,33 @@ async function main(): Promise<void> {
   const layer = () => app.doc.layers.find((l) => l.id === app.ui.layerId) ?? app.doc.layers[0];
   /** The status ticker in the telemetry strip. */
   const say = (msg: string) => { $('capStatus').textContent = msg; };
+
+  const downloadPresetFile = (p: PresetFile): void => {
+    download(new Blob([presetText(p)], { type: 'application/json' }), presetFileName(p.name).replace(/\.json$/, '.earworm-patch.json'));
+  };
+  const presetBrowser = new PresetBrowser({
+    library: presetLibrary,
+    layer,
+    editState: (l) => app.ui.editState(l),
+    onLoadPreset: (entry) => {
+      const l = layer();
+      if (!l || (entry.preset.kind === 'beat') !== (l.kind === 'beat')) return false;
+      const ok = app.run(() => app.store.dispatch('loadPreset', { layer: l.id, state: app.ui.editState(l).id, preset: entry.preset }));
+      if (ok) {
+        say(`Loaded preset "${entry.preset.name}" (${entry.folder}). Undo puts the previous sound back.`);
+        app.refreshAll();
+      }
+      return ok;
+    },
+    onDownloadPreset: downloadPresetFile,
+    onDownloadFolder: (folderName, text) => {
+      const slug = presetFileName(folderName).replace(/\.json$/, '') || 'presets';
+      download(new Blob([text], { type: 'application/json' }), `${slug}.earworm-presets.json`);
+    },
+    onStatus: say,
+  });
+  const openPresetBrowser = (mode: 'browse' | 'save' = 'browse'): void => presetBrowser.open(mode);
+  presetLibrary.subscribe(() => { if (ready) app.refreshAll(); });
 
   // ============================================================================================
   // The chassis: rail, deck with three persistent panes, the Worm rack and the telemetry strip.
@@ -281,8 +307,14 @@ async function main(): Promise<void> {
 
   const mainSide = new MainSide(shell.panes.main, {
     app, section, layer,
-    presets: () => ({ factory, user: userPresets }),
-    onSavePreset: () => savePreset(),
+    presets: () => ({
+      demo: presetLibrary.demoPresets(),
+      factory: presetLibrary.factoryPresets(),
+      user: presetLibrary.userPresets(),
+      groups: presetLibrary.groups(),
+    }),
+    onOpenPresets: openPresetBrowser,
+    onSavePreset: () => openPresetBrowser('save'),
     onExportPreset: () => exportPreset(),
     onImportPreset: (file) => { void importPreset(file); },
     onImportAudio: (file) => { void importAudio(file); },
@@ -322,6 +354,7 @@ async function main(): Promise<void> {
 
   const patchSide = new PatchSide(shell.panes.patch, {
     app, layer, listening: listeningTo, toggleListen: (id) => setListen(id), onStatus: say,
+    onOpenPresets: () => openPresetBrowser('browse'),
   });
   const performSide = new PerformSide(app, shell.panes.perform, {
     layer, listening: listeningTo, toggleListen: (id) => setListen(id), kv,
@@ -491,6 +524,7 @@ async function main(): Promise<void> {
     // wait for this before playing, so a cold engine wakes and loads the staged doc first.
     onPreviewStaged: (doc) => previewStaged(doc),
     onHighlight: (id) => highlightEverywhere(id),
+    userPresets: () => presetLibrary.userPresets(),
   });
 
   // ---- the Klont, now a 22 px glyph in the telemetry strip
@@ -1305,44 +1339,39 @@ async function main(): Promise<void> {
   // Presets and imported audio (Main's Sound Console and bezel)
   // ============================================================================================
 
-  /** The preset the layer's sound matches, if any. */
-  function matchingPreset(l: Layer): PresetFile | undefined {
-    const st = app.ui.editState(l);
-    const fits = (p: PresetFile) => (p.kind === 'beat') === (l.kind === 'beat');
-    return [...factory, ...userPresets].find((p) => fits(p) && presetMatches(l, st, p));
-  }
-  function savePreset(): void {
-    const l = layer();
-    if (!l) return;
-    const name = prompt('Name of the preset', l.name)?.trim();
-    if (!name) return;
-    const p = presetFromLayer(l, app.ui.editState(l), name);
-    const same = userPresets.findIndex((x) => x.name === name && x.kind === p.kind);
-    if (same >= 0 && !confirm(`Replace your preset "${name}"?`)) return;
-    if (same >= 0) userPresets[same] = p;
-    else userPresets.push(p);
-    void keepPresets().then(() => { say(`Saved the preset ${name} under Yours.`); app.refreshAll(); });
-  }
   function exportPreset(): void {
     const l = layer();
     if (!l) return;
-    const p = presetFromLayer(l, app.ui.editState(l), matchingPreset(l)?.name ?? l.name);
-    download(new Blob([presetText(p)], { type: 'application/json' }), presetFileName(p.name).replace(/\.json$/, '.earworm-patch.json'));
+    const st = app.ui.editState(l);
+    const match = presetLibrary.matchingPreset(l, st);
+    const p = presetFromLayer(l, st, match?.preset.name ?? l.name, match?.source === 'user' ? match.folder : undefined);
+    downloadPresetFile(p);
+    say(`Downloaded preset "${p.name}".`);
   }
   async function importPreset(file: File): Promise<void> {
     const l = layer();
     if (!l) return;
-    let p: PresetFile;
+    let res: ReturnType<PresetLibrary['importFromText']>;
     try {
-      p = parsePreset(JSON.parse(await file.text()));
+      res = presetLibrary.importFromText(await file.text());
     } catch (e) {
-      app.fail(e instanceof SyntaxError ? `${file.name} is not a preset file.` : e instanceof Error ? e.message : String(e));
+      app.fail(e instanceof Error ? e.message : String(e));
       return;
     }
-    userPresets = [...userPresets.filter((x) => !(x.name === p.name && x.kind === p.kind)), p];
-    await keepPresets();
-    if ((p.kind === 'beat') === (l.kind === 'beat')) app.run(() => app.store.dispatch('loadPreset', { layer: l.id, state: app.ui.editState(l).id, preset: p }));
-    else app.fail(`"${p.name}" is saved under Yours; it is ${p.kind === 'beat' ? 'a kit, for a beat layer' : 'for a melody or texture layer'}.`);
+    if (!res.imported.length) {
+      app.fail(res.errors[0] ?? `${file.name} is not a preset file.`);
+      return;
+    }
+    const compat = res.imported.find((e) => (e.preset.kind === 'beat') === (l.kind === 'beat'));
+    if (compat) {
+      app.run(() => app.store.dispatch('loadPreset', { layer: l.id, state: app.ui.editState(l).id, preset: compat.preset }));
+      say(res.imported.length === 1
+        ? `Uploaded and loaded "${compat.preset.name}" in ${compat.folder}.`
+        : `Uploaded ${res.imported.length} presets; loaded "${compat.preset.name}".`);
+    } else {
+      const first = res.imported[0];
+      app.fail(`"${first.preset.name}" is saved in ${first.folder}; it is ${first.preset.kind === 'beat' ? 'a kit, for a beat layer' : 'for a melody or texture layer'}.`);
+    }
     app.refreshAll();
   }
   /** An audio file as a take on the selected layer, from the start of the section. */

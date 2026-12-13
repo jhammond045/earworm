@@ -12,6 +12,7 @@
 // survive every document change. The pure formatting and state helpers are exported for tests.
 
 import type { App } from '../m3/app';
+import type { PresetFile } from '../presets/presets';
 import type { Layer, Project } from '../project/types';
 import { PPQ } from '../project/types';
 import { audibleModules, voiceInfo } from './context';
@@ -421,6 +422,8 @@ export interface WormPanelDeps {
   onHighlight?: (targetId: string) => void;
   /** Injected for tests or a host that wraps the client; default a fresh WormClient. */
   client?: WormClient;
+  /** The user's saved presets from the Preset Library. */
+  userPresets?: () => PresetFile[];
 }
 
 interface ToolBadge { name: string; label: string; state: 'run' | 'ok' | 'err' }
@@ -1191,7 +1194,9 @@ export class WormPanel {
     const turn = this.newTurn('ai', text);
     const reuse = mode === 'design' && this.session !== null && this.livePlan() !== null && this.session.stage.baseDoc === app.store.doc;
     if (mode === 'design' && !reuse && this.plan) this.dropPlan();
-    const session = reuse ? this.session! : new WormSession(app.store, { mode, ui, hook: this.deps.sessionHook });
+    const session = reuse ? this.session! : new WormSession(app.store, {
+      mode, ui, hook: this.deps.sessionHook, userPresets: this.deps.userPresets,
+    });
     session.ui = { ...ui, activeSides: [...ui.activeSides] };
     if (mode === 'design') this.session = session;
     this.running = true;

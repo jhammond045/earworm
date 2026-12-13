@@ -22,6 +22,7 @@ import { applyOps, type Op } from '../project/patch';
 import type { Store } from '../project/store';
 import { INSTRUMENTS, KIT_SLOTS, LANE_FIXED, LANE_SHAPES, MORPH_SHAPES, PPQ } from '../project/types';
 import type { CaptureMode, Flex, HitShape, LanePoint, Layer, MorphShape, PerfTarget, Project, Section, State, Tune } from '../project/types';
+import { demoPresets } from '../presets/demo-presets';
 import { factoryPresets, type PresetFile } from '../presets/presets';
 import { vocabFromValues } from '../synth/classic';
 import { CAPS, LAYER_SOURCES, VOICE_SOURCES, layoutOf, patchBlob, type ChannelFxType, type Port, type VoiceModuleType } from '../synth/patch';
@@ -545,7 +546,7 @@ const session = (name: string, description: string, parameters: Args, run: ToolD
 function allPresets(s: WormSession): PresetFile[] {
   let user: PresetFile[] = [];
   try { user = s.userPresets(); } catch { user = []; }
-  return [...factoryPresets(), ...user];
+  return [...demoPresets(), ...factoryPresets(), ...user];
 }
 
 function findPreset(s: WormSession, name: string): PresetFile {
@@ -601,8 +602,15 @@ const TOOLS: ToolDef[] = [
     ].join('\n');
   }),
 
-  read('list_presets', 'Factory and user presets (name, kind). Kits need a beat layer; others a melody/texture layer.', obj({}), (c) =>
-    allPresets(c.s).map((p) => `${untrusted(p.name)} (${p.kind})`).join('\n')),
+  read('list_presets', 'Demo, factory, and user presets (name, kind, folder). Kits need a beat layer; others a melody/texture layer.', obj({}), (c) => {
+    let user: PresetFile[] = [];
+    try { user = c.s.userPresets(); } catch { user = []; }
+    return [
+      ...demoPresets().map((p) => `${untrusted(p.name)} (${p.kind}, Demo)`),
+      ...factoryPresets().map((p) => `${untrusted(p.name)} (${p.kind}, Factory)`),
+      ...user.map((p) => `${untrusted(p.name)} (${p.kind}, ${untrusted(p.folder || 'User')})`),
+    ].join('\n');
+  }),
 
   read('inspect_clip', 'Read a clip in full: every note (name, cents, beats) or hit, morph markers, automation lanes, flex and meter lock.', obj({ sectionId: SECTION, layerId: LAYER }), (c, a) => {
     const s = findSection(c.doc, c.ui, a.sectionId);
@@ -687,7 +695,7 @@ const TOOLS: ToolDef[] = [
     return { staged: changed, changed: keys };
   }),
 
-  write('load_preset', 'Load a factory or user preset onto a layer (replaces its patch; every state takes the preset values).', obj({ layerId: LAYER, stateId: STATE, presetName: S }, ['presetName']), (c, a) => {
+  write('load_preset', 'Load a demo, factory, or user preset onto a layer (replaces its patch; every state takes the preset values).', obj({ layerId: LAYER, stateId: STATE, presetName: S }, ['presetName']), (c, a) => {
     const l = findLayer(c.doc, c.ui, a.layerId);
     const st = findState(l, c.ui, a.stateId);
     const p = findPreset(c.s, text(a.presetName, 'presetName'));
