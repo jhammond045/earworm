@@ -27,6 +27,77 @@ import { heardVoice, MAX_TAKE_SEC, MIN_TAKE_SEC, POLY_MAX_TAKE_SEC } from '../m2
 
 const FRAME_RATE = 100;
 const FRAME_STRIDE = 25;
+const VOICING = 7;
+const SILENT = 2;
+
+/** The shortest take kept when nothing was played on the keys or MIDI during it: a staccato
+ *  note or a single beatbox hit. */
+export const SHORT_TAKE_SEC = 0.25;
+/** Gate-open frames (10 ms each) a take with no keys played needs to count as voice: 80 ms. */
+export const MIN_VOICE_FRAMES = 8;
+/** Message mode (no SharedArrayBuffer): the worklet ships live frames every 100 ms, so the
+ *  end of a take waits a little longer than that for its tail. */
+export const MESSAGE_FLUSH_MS = 120;
+
+/** Whether a take's frames hold any voice at all: at least MIN_VOICE_FRAMES gate-open frames.
+ *  Much looser than heardVoice (500 ms), for takes where the mic is the only thing recorded. */
+export function hasMicActivity(frames: Float32Array): boolean {
+  let open = 0;
+  for (let i = VOICING; i < frames.length; i += FRAME_STRIDE) {
+    if (frames[i] !== SILENT && ++open >= MIN_VOICE_FRAMES) return true;
+  }
+  return false;
+}
+
+/** What decides which layer the mic drives (Live follow) at a given moment. */
+export interface ArmInputs {
+  /** The mic is on. */
+  mic: boolean;
+  /** A take or pass is in progress (holding, counting in or recording). */
+  holding: boolean;
+  /** Its layer index, and whether that layer listens or is Poly. */
+  activeLayer: number;
+  activeListening: boolean;
+  activePoly: boolean;
+  /** The selected layer's index (-1: none), and the same for it. */
+  sel: number;
+  selListening: boolean;
+  selPoly: boolean;
+  /** The transport is playing a take's audio back on the selected layer (it has an input element). */
+  selTakePlaying: boolean;
+}
+
+/** The layer to arm for Live follow, or -1. While the mic is on, a layer is armed whenever one can
+ *  be, not only while a take records: the take in progress keeps its own layer; otherwise the
+ *  selected layer, unless it listens (the mic is already its raw input), is Poly (no live poly
+ *  sound yet), or is playing its own take's audio back (arming would put the mic in its place). */
+export function liveArmTarget(o: ArmInputs): number {
+  if (!o.mic) return -1;
+  if (o.holding) return o.activeListening || o.activePoly ? -1 : o.activeLayer;
+  if (o.sel < 0 || o.selListening || o.selPoly || o.selTakePlaying) return -1;
+  return o.sel;
+}
+
+export interface TakeVerdict {
+  /** The take goes to the second pass and its notes or hits are placed. */
+  keep: boolean;
+  /** Long enough, but the mic heard nothing in it. */
+  quiet: boolean;
+  /** The shortest take that would have been kept, in seconds. */
+  minSec: number;
+}
+
+/** Whether a mic take of `n` frames is kept. With keys or MIDI played in the same pass, the take
+ *  must hold 500 ms of voice (heardVoice) so room noise does not replace the played notes; with
+ *  nothing played, a 0.25 s take with 80 ms of voice is enough, so short notes and hits count. */
+export function judgeTake(mic: boolean, n: number, frames: () => Float32Array, keysPlayed: boolean): TakeVerdict {
+  const minSec = keysPlayed ? MIN_TAKE_SEC : SHORT_TAKE_SEC;
+  const long = mic && n >= Math.round(minSec * FRAME_RATE);
+  if (!long) return { keep: false, quiet: false, minSec };
+  const f = frames();
+  const heard = keysPlayed ? heardVoice(f) : hasMicActivity(f);
+  return { keep: heard, quiet: !heard, minSec };
+}
 
 /** Poly takes stream through their pass and can run 5 minutes; mono takes stop at 59 s. */
 const maxTakeSec = (a: Active) => (a.poly ? POLY_MAX_TAKE_SEC : MAX_TAKE_SEC);
@@ -73,6 +144,18 @@ export class AppCapture implements RecordHooks {
   get holding(): boolean { return !!this.cap; }
   /** A pass records (RecordHooks). */
   get recording(): boolean { return !!this.cap?.pass; }
+  /** A take or pass waits for its count-in. */
+  get counting(): boolean { return !!this.cap?.counting; }
+  /** A Record pass (press to start, press to stop) is counting in or recording. */
+  get latched(): boolean { return !!this.cap?.latched; }
+  /** The layer the take in progress records into, or -1. */
+  get activeLayerIndex(): number { return this.cap ? this.cap.layerIdx : -1; }
+  /** The take in progress goes to a listening layer (Live follow is not armed for it). */
+  get activeListening(): boolean { return !!this.cap?.listening; }
+  /** The take in progress goes to a Poly layer (Live follow is not armed for it). */
+  get activePoly(): boolean { return !!this.cap?.poly; }
+  /** A finished take is being read and placed. */
+  get placing(): boolean { return this.busy; }
 
   // ---- RecordHooks: what the page plays while a pass records
 
@@ -142,7 +225,8 @@ export class AppCapture implements RecordHooks {
     this.cap = null;
     window.clearTimeout(a.timer);
     if (a.pass) host.send(MSG_RECORD, 0, 0, 0, 0);
-    if (a.mic && !a.listening && !a.poly) host.arm(a.layerIdx, false);
+    // While the mic stays on, the layer stays armed: the page's sendListen owns arming then.
+    if (a.mic && !a.listening && !a.poly && !this.app.stream) host.arm(a.layerIdx, false);
     if (a.counting) host.stop();
     this.status('Capture paused.');
   }
@@ -157,9 +241,14 @@ export class AppCapture implements RecordHooks {
     if (!navigator.mediaDevices?.getUserMedia) {
       throw new DOMException('Microphone access is unavailable in this browser or context.', 'SecurityError');
     }
+    // Resume inside the press while it still counts as one, and again once the browser has asked.
+    void app.host.ctx.resume();
     const stream = await navigator.mediaDevices.getUserMedia(micConstraints());
     app.stream = stream;
     this.micNode = app.host.connectMic(stream);
+    // The engine runs (and plays the armed layer from the mic) as soon as the mic is on, not
+    // only once the transport starts.
+    try { await app.host.ctx.resume(); } catch { /* the next press resumes it */ }
     for (const track of stream.getAudioTracks()) {
       track.addEventListener('ended', () => {
         if (app.stream !== stream) return;
@@ -171,7 +260,7 @@ export class AppCapture implements RecordHooks {
         onEnded?.();
       }, { once: true });
     }
-    this.status('Mic on. Hold Capture, or hold C.');
+    this.status('Mic on: the selected layer plays from your voice. Hold Capture (or C), or press Record.');
   }
 
   /** Stop listening: a take in progress is dropped and the browser lets go of the mic. */
@@ -202,7 +291,7 @@ export class AppCapture implements RecordHooks {
       a.f0 = host.framesTotal();
       if (a.mic && !a.listening && !a.poly) host.arm(a.layerIdx, true);
       this.beginPass(a);
-      this.status('Recording…');
+      this.status(a.latched ? `Recording${a.mic ? '' : ' keys and MIDI (MIC is off)'}… press Record again (or Space) to stop.` : 'Recording…');
       return;
     }
     if (!a.mark && m && m[M_PLAYING] === 1) a.mark = clockMark(m);
@@ -216,6 +305,7 @@ export class AppCapture implements RecordHooks {
     if (!host || this.cap || this.busy) return;
     const mic = !!app.stream && !!app.analysis;
     if (!mic && !latched) { app.fail('The mic is off. Press Mic to turn it on.'); return; }
+    const micNote = latched && !mic ? ' Recording keys and MIDI only (MIC is off: press MIC to record your voice).' : '';
     const doc = app.doc;
     const layerIdx = doc.layers.findIndex((l) => l.id === app.ui.layerId);
     if (layerIdx < 0) { app.fail('Pick a layer to capture into.'); return; }
@@ -238,12 +328,12 @@ export class AppCapture implements RecordHooks {
       host.countIn(section.bpm);
       a.counting = true;
       a.mark = null;
-      this.status('Count-in…');
+      this.status(`Count-in…${latched ? ' press Record again (or Space) to stop when you are done.' : ''}${micNote}`);
     } else {
       if (mic && !a.listening && !a.poly) host.arm(layerIdx, true);
       if (!playing) { host.seek(sectionIdx, 0); host.play(); }
       this.beginPass(a);
-      this.status(latched ? `Recording a pass${mic ? ` (the mic into ${doc.layers[layerIdx].name})` : ''}… press Record again to stop.` : `Recording into ${doc.layers[layerIdx].name}…`);
+      this.status(latched ? `Recording a pass${mic ? ` (the mic into ${doc.layers[layerIdx].name})` : ''}… press Record again (or Space) to stop.${micNote}` : `Recording into ${doc.layers[layerIdx].name}…`);
     }
     a.timer = window.setTimeout(() => { void this.end(); }, maxTakeSec(a) * 1000);
     this.cap = a;
@@ -258,7 +348,7 @@ export class AppCapture implements RecordHooks {
     window.clearTimeout(a.timer);
     if (a.counting) {
       host.stop();
-      this.status('Count-in cancelled. Keep Capture held down while you sing.');
+      this.status(a.latched ? 'Stopped during the count-in: nothing was recorded.' : 'Count-in cancelled. Keep Capture held down while you sing.');
       return;
     }
     if (a.pass) {
@@ -266,21 +356,24 @@ export class AppCapture implements RecordHooks {
       a.pass.finish(this.nowSample());
       if (!a.marks.length && this.lastMark) a.marks.push(this.lastMark);
     }
-    if (a.mic && !a.listening && !a.poly) host.arm(a.layerIdx, false);
-    const n = a.mic ? Math.min(host.framesTotal(), a.f0 + maxTakeSec(a) * FRAME_RATE) - a.f0 : 0;
-    const long = a.mic && n >= MIN_TAKE_SEC * FRAME_RATE;
-    // A take with no voice in it is dropped (docs/S5.md, "Where the build differs"): with the mic on during
-    // a pass of keys it would otherwise replace the clip's notes with none.
-    const quiet = long && !heardVoice(host.readFrames(a.f0, n));
-    const takeOk = long && !quiet;
-    if (!takeOk && (!a.pass || a.pass.empty)) {
-      this.status(!a.mic ? 'Nothing was played.' : quiet ? 'Nothing kept: the mic heard no sound. Check the mic and sing closer to it.'
-        : `Too short to keep: ${(n / FRAME_RATE).toFixed(2)} s. Hold for at least ${MIN_TAKE_SEC} s.`);
-      return;
-    }
+    // While the mic stays on, the layer stays armed (sendListen owns arming then).
+    if (a.mic && !a.listening && !a.poly && !this.app.stream) host.arm(a.layerIdx, false);
     this.busy = true;
     try {
-      await this.place(a, takeOk ? n : 0, quiet);
+      // Message mode: the last 100 ms of live frames and mic are still on their way from the worklet.
+      if (a.mic && host.mode === 'message') await new Promise((r) => window.setTimeout(r, MESSAGE_FLUSH_MS));
+      const n = a.mic ? Math.max(0, Math.min(host.framesTotal(), a.f0 + maxTakeSec(a) * FRAME_RATE) - a.f0) : 0;
+      // A take with no voice in it is dropped (docs/S5.md, "Where the build differs"): with the mic on during
+      // a pass of keys it would otherwise replace the clip's notes with none.
+      const keysPlayed = !!a.pass && !a.pass.empty;
+      const v = judgeTake(a.mic, n, () => host.readFrames(a.f0, n), keysPlayed);
+      if (!v.keep && !keysPlayed) {
+        this.status(!a.mic ? 'Nothing was played. (MIC is off: press MIC to record your voice.)'
+          : v.quiet ? 'Nothing kept: the mic heard no sound. Check the mic and sing closer to it.'
+          : `Too short to keep: ${(n / FRAME_RATE).toFixed(2)} s. Hold for at least ${v.minSec} s.`);
+        return;
+      }
+      await this.place(a, v.keep ? n : 0, v.quiet);
       this.onPlaced();
     } catch (e) {
       this.status('');
@@ -371,8 +464,7 @@ export class AppCapture implements RecordHooks {
       kind: layer.kind, taught: layer.kind === 'beat' ? this.taught ?? undefined : undefined,
     });
     for (let i = 0; i < Math.min(n, sp.pitch.length); i++) frames[i * FRAME_STRIDE] = sp.pitch[i];
-    if (!a.mark) throw new Error('The transport did not report a position, so the take cannot be placed.');
-    const mark = a.mark;
+    const mark = this.markFor(a);
     const rt = this.roundTripMs;
     const take: Take = {
       id: newId('take'), audio: '', frames: '', rate: host.sampleRate, latencyMs: rt, frameCount: n, kind: layer.kind,
@@ -417,7 +509,7 @@ export class AppCapture implements RecordHooks {
     const frames = host.readFrames(a.f0, n);
     const opts = polyOptions(layer);
     const pp = await app.analysis!.polyPass(mic, host.sampleRate, opts);
-    if (!a.mark) throw new Error('The transport did not report a position, so the take cannot be placed.');
+    const mark = this.markFor(a);
     const rt = this.roundTripMs;
     const take: Take = {
       id: newId('take'), audio: '', frames: '', rate: host.sampleRate, latencyMs: rt, frameCount: n, kind: layer.kind,
@@ -429,7 +521,7 @@ export class AppCapture implements RecordHooks {
     await app.session.putTake(take.id, { audio: mic, frames, noteCurves: pp.curves });
     if (!app.doc.sections.some((s) => s.id === a.sectionId)) throw new Error('The section was removed while recording.');
     const clip = placeTake({
-      doc: app.doc, sectionId: a.sectionId, layerId: a.layerId, take, startSample: a.f0 * host.frameLen(), mark: a.mark,
+      doc: app.doc, sectionId: a.sectionId, layerId: a.layerId, take, startSample: a.f0 * host.frameLen(), mark,
       roundTripSamples: Math.round((rt * host.sampleRate) / 1000), notes: pp.notes, hits: [],
     });
     const cmds = this.passCmds(a, clip);
@@ -441,6 +533,17 @@ export class AppCapture implements RecordHooks {
     app.ui.select(a.layerId, []);
     app.clearError();
     this.status(`Placed ${pp.notes.length} notes (Poly, ${opts.instrument}, up to ${opts.channels} at once)${a.pass ? `, and ${this.passWhat(a.pass)}` : ''}.`);
+  }
+
+  /** Where the take sits on the transport. The reading made when it started; if the transport
+   *  never reported one (message mode, meters late), the newest reading, or one made now. */
+  private markFor(a: Active): ClockMark {
+    if (a.mark) return a.mark;
+    if (a.marks.length) return a.marks[0];
+    if (this.lastMark) return this.lastMark;
+    const m = this.app.readMeters();
+    if (m) return clockMark(m);
+    throw new Error('The transport did not report a position, so the take cannot be placed.');
   }
 
   /** The pass's clip edits, building on the take's clip when there is one. */
@@ -473,7 +576,7 @@ export class AppCapture implements RecordHooks {
       const layer = app.doc.layers.find((l) => l.id === a.layerId)!;
       const mic = host.readMic(a.f0 * host.frameLen(), n * host.frameLen());
       const frames = host.readFrames(a.f0, n);
-      if (!a.mark) throw new Error('The transport did not report a position, so the take cannot be placed.');
+      const mark = this.markFor(a);
       const rt = this.roundTripMs;
       take = {
         id: newId('take'), audio: '', frames: '', rate: host.sampleRate, latencyMs: rt, frameCount: n, kind: layer.kind,
@@ -483,7 +586,7 @@ export class AppCapture implements RecordHooks {
       take.frames = `frames-${take.id}`;
       await app.session.putTake(take.id, { audio: mic, frames });
       if (!app.doc.sections.some((s) => s.id === a.sectionId)) throw new Error('The section was removed while recording.');
-      clip = listeningClip(app.doc, a.sectionId, a.layerId, take, a.f0 * host.frameLen(), a.mark, Math.round((rt * host.sampleRate) / 1000), n / FRAME_RATE);
+      clip = listeningClip(app.doc, a.sectionId, a.layerId, take, a.f0 * host.frameLen(), mark, Math.round((rt * host.sampleRate) / 1000), n / FRAME_RATE);
     }
     const cmds = this.passCmds(a, clip);
     const t = take, c = clip;

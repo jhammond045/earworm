@@ -2186,7 +2186,8 @@ body:has(.chassis) {
   #setupBtn {
     order: 4;
   }
-  #fileBtn {
+  #fileBtn,
+  #demosBtn {
     order: 6;
   }
   .rail .rail-bpm {

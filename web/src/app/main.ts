@@ -36,8 +36,9 @@ import { P } from '../gen/params';
 import { PPQ, defaultMetro, type HitShape, type Influence, type Layer, type Metro, type Project } from '../project/types';
 import { GlTimeline } from './gl-timeline';
 import { startLogo } from './logo';
-import { AppCapture } from './capture';
+import { AppCapture, liveArmTarget } from './capture';
 import { DEMOS, demoById } from './demos';
+import { DemosDialog } from './demos-dialog';
 import { cellView, playRow, positionLabel, rowCount, rowStart, STEPS_PER_BEAT } from './pattern';
 import { TutorialRunner } from './tutorial';
 import { LESSONS, type Advance, type Lesson } from './tutorials';
@@ -48,6 +49,8 @@ import { PresetLibrary } from '../presets/library';
 import { presetFileName, presetFromLayer, presetText, type PresetFile } from '../presets/presets';
 import { PresetBrowser } from './preset-browser';
 import { Ribbon } from '../live/ribbon';
+import { isPoly } from '../record/poly';
+import { inputAt } from '../synth/patch';
 import { placeBubbles } from './help';
 import { isTypingTarget, mountChassis, type ChassisState, type Side } from '../ui/layout';
 import { MainSide, sectionLetter } from './main-side';
@@ -174,10 +177,12 @@ async function main(): Promise<void> {
   const fileBtn = railKey('fileBtn', '', 'FILE', 'Open, save, export');
   fileBtn.dataset.tour = 'file';
   fileBtn.setAttribute('aria-haspopup', 'dialog');
+  const demosBtn = railKey('demosBtn', '♫', 'DEMOS', 'Demo songs and demo presets', 'hw-btn cyan-on');
+  demosBtn.setAttribute('aria-haspopup', 'dialog');
   const projectBtn = el('button', 'oled rail-proj hw-opt-banked', { type: 'button', id: 'projectName', title: 'Rename this song' }, '—');
   const sideBank = shell.railCenter.querySelector<HTMLElement>('.side-bank');
   const splitKey = shell.railCenter.querySelector<HTMLElement>('.side-split');
-  shell.railLeft.append(el('span', 'screw rail-xl', { 'aria-hidden': 'true' }), brand, fileBtn, projectBtn);
+  shell.railLeft.append(el('span', 'screw rail-xl', { 'aria-hidden': 'true' }), brand, fileBtn, demosBtn, projectBtn);
   if (sideBank) shell.railLeft.append(el('span', 'rail-sep hw-opt-paged', { 'aria-hidden': 'true' }), sideBank);
   if (splitKey) shell.railLeft.append(splitKey);
 
@@ -257,6 +262,8 @@ async function main(): Promise<void> {
   const sentListen = new Map<number, boolean>();
   let listenHost: KlontHost | null = null;
   let selectedSent = -1;
+  /** The layer sendListen last armed for Live follow (-1: none). */
+  let armedSent = -1;
   const listeningTo = (id: string): boolean => listen.get(id) ?? false;
   function setListen(id: string, on?: boolean): void {
     const next = on ?? !listeningTo(id);
@@ -277,6 +284,7 @@ async function main(): Promise<void> {
       listenHost = host;
       sentListen.clear();
       selectedSent = -1;
+      armedSent = -1;
     }
     const sel = app.doc.layers.findIndex((x) => x.id === layer()?.id);
     if (sel !== selectedSent && sel >= 0) {
@@ -293,6 +301,23 @@ async function main(): Promise<void> {
         sentListen.set(k, on);
       }
     });
+    // Live follow: while the mic is on, the engine plays one layer from the voice, not only while a
+    // take records. A take in progress keeps its own layer; otherwise the selected layer, unless it
+    // listens (the mic is its raw input already), is Poly (no live poly sound yet), or the transport
+    // is playing its take's audio back through its input element (playback plays what was recorded,
+    // as for Listen above; arming would put the mic in its place).
+    const selLayer = sel >= 0 ? app.doc.layers[sel] : undefined;
+    const wantArmed = liveArmTarget({
+      mic: !!app.stream, holding: capture.holding, activeLayer: capture.activeLayerIndex,
+      activeListening: capture.activeListening, activePoly: capture.activePoly,
+      sel, selListening: !!selLayer && listeningTo(selLayer.id), selPoly: !!selLayer && isPoly(selLayer),
+      selTakePlaying: !!selLayer && !!sec?.clips[selLayer.id]?.take && inputAt(selLayer.patch) >= 0,
+    });
+    if (wantArmed !== armedSent) {
+      if (wantArmed >= 0) host.arm(wantArmed, true);
+      else host.arm(armedSent, false);
+      armedSent = wantArmed;
+    }
   }
 
   // ============================================================================================
@@ -333,8 +358,8 @@ async function main(): Promise<void> {
     onMountRibbon: (host) => {
       ribbonHost = host;
       host.dataset.tour = 'ribbon';
-      ribbonCanvas = el('canvas', 'ribbon-live', { id: 'ribbon', 'aria-label': 'Live pitch ribbon. It grows while Capture is held.' });
-      host.append(ribbonCanvas, el('span', 'ms-ribbon-empty', { 'aria-hidden': 'true' }, 'Your voice draws here while ◉ CAP is held'));
+      ribbonCanvas = el('canvas', 'ribbon-live', { id: 'ribbon', 'aria-label': 'Live pitch ribbon. It shows your voice while the mic is on.' });
+      host.append(ribbonCanvas, el('span', 'ms-ribbon-empty', { 'aria-hidden': 'true' }, 'Your voice draws here while the MIC is on'));
       ribbon = new Ribbon(ribbonCanvas, 8, 36);
     },
     onInfluenceAction: (action, payload) => influenceAction(action, payload),
@@ -466,7 +491,7 @@ async function main(): Promise<void> {
   const RAIL_CONTROLS: Readonly<Record<string, string>> = {
     play: '#play', stop: '#play', transport: '#play', capture: '#capture', cap: '#capture', record: '#record', rec: '#record',
     loop: '#loop', click: '#metro', metro: '#metro', clk: '#metro', mic: '#micBtn', undo: '#undo', redo: '#redo', panic: '#panicBtn',
-    file: '#fileBtn', setup: '#setupBtn', help: '#helpBtn', learn: '#helpBtn', bpm: '#bpm', tempo: '#bpm', section: '#secPick',
+    file: '#fileBtn', demos: '#demosBtn', demo: '#demosBtn', setup: '#setupBtn', help: '#helpBtn', learn: '#helpBtn', bpm: '#bpm', tempo: '#bpm', section: '#secPick',
     worm: '[data-chassis-action="worm"]', split: '[data-chassis-action="split"]',
     main: '[data-chassis-side="main"]', patch: '[data-chassis-side="patch"]', perform: '[data-chassis-side="perform"]',
   };
@@ -493,7 +518,7 @@ async function main(): Promise<void> {
       if (sectionId) goSection(app.doc.sections.find((s) => s.id === sectionId));
       void playFromTop();
     },
-    stopTransport: () => app.host?.stop(),
+    stopTransport: () => { if (capture.latched) stopRecording(); else app.host?.stop(); },
     toggleListen: (layerId, on) => setListen(layerId, on),
     highlightControl: highlightTarget,
     switchSide: (side: WormSide) => { layout.setSides(side.split('+') as Side[]); },
@@ -741,10 +766,8 @@ async function main(): Promise<void> {
     say(app.stream
       ? 'This song is empty. Hold ◉ CAP (or C), hum a few notes after the count-in, and let go.'
       : 'This song is empty. Hold ◉ CAP (or C) and hum a line, or hear a demo first. Use headphones.');
-    setNext(['Hear a demo song', () => {
-      void openDemo('melody').then(() => playFromTop()).then(() => {
-        say('This is the Melody demo. Space stops and starts it. Try another preset while it plays.');
-      });
+    setNext(['Browse demo songs', () => {
+      demosDialog.open();
     }], ['Take the tour', () => { void startLesson(LESSONS[0]); }]);
   }
   /** Main, whole: the Sound Console is hidden while Main shares the deck. */
@@ -1107,6 +1130,8 @@ async function main(): Promise<void> {
     if (kind === 'swap') {
       // Nothing on screen belongs to the project that was open: its message and its last capture
       // go. (The page's first project opened before this listener, so it keeps the opening message.)
+      // A take in progress belongs to the old project: drop it before anything else goes.
+      if (capture.holding) capture.cancel();
       say('');
       setNext();
       if (ribbonCanvas) {
@@ -1169,8 +1194,17 @@ async function main(): Promise<void> {
   }
   /** One key and one keyboard key: play from the top of the section, or stop. */
   function togglePlay(): void {
+    // A Record pass that is counting in or recording ends here too, and keeps what it recorded:
+    // Space and ■ STOP are where hands go to stop, so they must not strand the take.
+    if (capture.latched) { stopRecording(); return; }
     if (app.host && app.readMeters()?.[M_PLAYING] === 1) app.host.stop();
     else void playFromTop();
+  }
+  /** Finish the Record pass in progress (or drop its count-in) and stop the transport. */
+  function stopRecording(): void {
+    const counting = capture.counting;
+    void capture.end();
+    if (!counting) app.host?.stop();
   }
   playBtn.addEventListener('click', togglePlay);
   secPrev.addEventListener('click', () => stepSection(-1));
@@ -1689,7 +1723,9 @@ async function main(): Promise<void> {
       if (typing || e.defaultPrevented) return;
       if (performSide.cancelLearn()) return;
       const playing = app.readMeters()?.[M_PLAYING] === 1;
-      if (playing || capture.holding) app.host?.stop();
+      // A recorded pass keeps what it has; a held capture's count-in is dropped, a held take is kept.
+      if (capture.holding) stopRecording();
+      else if (playing) app.host?.stop();
       else if (!$('error').hidden) app.clearError();
       return;
     }
@@ -2104,6 +2140,28 @@ async function main(): Promise<void> {
     b.addEventListener('click', () => { $<HTMLDialogElement>('helpDialog').close(); void openDemo(demo.id); });
     demoList.append(b);
   }
+  const demosDialog = new DemosDialog({
+    demos: DEMOS,
+    demoPresets: () => presetLibrary.demoPresets(),
+    layer,
+    onOpenDemo: async (id, autoPlay) => {
+      await openDemo(id);
+      if (autoPlay) await playFromTop();
+    },
+    onLoadDemoPreset: (preset) => {
+      const l = layer();
+      if (!l || (preset.kind === 'beat') !== (l.kind === 'beat')) return false;
+      const ok = app.run(() => app.store.dispatch('loadPreset', { layer: l.id, state: app.ui.editState(l).id, preset }));
+      if (ok) {
+        say(`Loaded demo preset "${preset.name}". Undo puts the previous sound back.`);
+        app.refreshAll();
+      }
+      return ok;
+    },
+    onOpenPresetLibrary: () => openPresetBrowser('browse'),
+    onStartTour: () => { void startLesson(LESSONS[0]); },
+  });
+  demosBtn.addEventListener('click', () => demosDialog.open());
   helpBtn.addEventListener('click', () => $<HTMLDialogElement>('helpDialog').showModal());
   btn('testsBtn').addEventListener('click', () => $<HTMLDialogElement>('testsDialog').showModal());
   btn('tourNext').addEventListener('click', () => {
@@ -2187,6 +2245,7 @@ async function main(): Promise<void> {
   }
 
   const onMicEnded = () => {
+    sendListen(app.readMeters());
     paintAudioChip();
     app.refreshAll();
   };
@@ -2248,7 +2307,8 @@ async function main(): Promise<void> {
       if (!(await wake())) return false;
       if (app.stream) return true;
       await capture.enableMic(onMicEnded);
-      say(`Mic on. ${then}`);
+      sendListen(app.readMeters());
+      say(`Mic on: ${layer()?.name ?? 'the selected layer'} plays from your voice. ${then}`);
       app.clearError();
       return true;
     } catch (e) {
@@ -2282,7 +2342,7 @@ async function main(): Promise<void> {
   app.wake = wake;
   app.micOn = () => micOn(CAPTURE_HINT);
   micBtn.addEventListener('click', () => {
-    if (app.stream) { capture.disableMic(); app.refreshAll(); }
+    if (app.stream) { capture.disableMic(); sendListen(app.readMeters()); app.refreshAll(); }
     else void micOn(CAPTURE_HINT);
   });
 
@@ -2295,7 +2355,7 @@ async function main(): Promise<void> {
   let lastCapturing = false;
   let lastHolding: boolean | null = null;
   let lastPlaying: boolean | null = null;
-  let lastRecording: boolean | null = null;
+  let lastRecState = '';
   let lastPosText = '';
   let lastPosTitle = '';
   let lastCost = '';
@@ -2315,10 +2375,13 @@ async function main(): Promise<void> {
       lastHolding = capture.holding;
       setOn(captureBtn, capture.holding, 'rec-on');
     }
-    if (capture.recording !== lastRecording) {
-      lastRecording = capture.recording;
-      setOn(recordBtn, capture.recording, 'rec-on');
-      setKey(recordBtn, null, capture.recording ? 'RECORDING' : 'REC');
+    // The Record key lights the moment it is pressed, through the count-in, so a second press is
+    // read as "stop", never as "it did not take".
+    const recState = capture.latched ? (capture.counting ? 'COUNT…' : 'STOP REC') : 'REC';
+    if (recState !== lastRecState) {
+      lastRecState = recState;
+      setOn(recordBtn, capture.latched, 'rec-on');
+      setKey(recordBtn, null, recState);
     }
     const singing = layer();
     const stateNow = singing ? app.ui.editState(singing) : null;
@@ -2327,10 +2390,12 @@ async function main(): Promise<void> {
       bright: macroNow(0), grit: macroNow(3), motion: macroNow(2), space: macroNow(4),
       noise: stateNow && singing ? stateVocab(singing, stateNow)[P['src.noise_mix']] : 0.1,
     }, reduceMotion);
+    // The ribbon draws the voice whenever the mic is on: the take from its first frame while one
+    // records, else the last 3 s, so the mic's pitch shows before anything is recorded.
     const origin = capture.originFrame();
-    if (ribbon && origin != null && app.host && layout.sides.includes('main')) {
+    if (ribbon && app.stream && app.host && layout.sides.includes('main')) {
       const total = app.host.framesTotal();
-      const n = Math.min(800, Math.max(0, total - origin));
+      const n = origin != null ? Math.min(800, Math.max(0, total - origin)) : Math.min(300, total);
       const raw = app.host.readFrames(total - n, n);
       ribbonFrames.length = 0;
       for (let i = 0; i < n; i++) ribbonFrames.push(recordFromFrame(raw.subarray(i * 25, i * 25 + 25)));
